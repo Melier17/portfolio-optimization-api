@@ -7,7 +7,6 @@ Create Date: 2026-12-12
 
 from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 
 revision = "20261212_0001"
 down_revision = None
@@ -20,7 +19,12 @@ def upgrade() -> None:
     op.create_table(
         "optimization_runs",
         sa.Column("id", sa.Uuid(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
+            nullable=False,
+        ),
         sa.Column("status", sa.String(length=24), nullable=False),
         sa.Column("risk_level", sa.Float(), nullable=False),
         sa.Column("max_weight", sa.Float(), nullable=False),
