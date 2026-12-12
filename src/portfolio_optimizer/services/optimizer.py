@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from portfolio_optimizer.core.config import TRADING_DAYS_PER_YEAR
+from portfolio_optimizer.core.config import MINIMUM_OBSERVATIONS, TRADING_DAYS_PER_YEAR
 
 
 class OptimizationError(RuntimeError):
@@ -37,6 +37,25 @@ def optimize_portfolio(
     if not 0 < max_weight <= 1:
         raise ValueError("max_weight must be greater than 0 and at most 1.")
 
+    if not isinstance(returns, pd.DataFrame):
+        raise OptimizationError("Returns must be provided as a pandas DataFrame.")
+    if len(returns) < MINIMUM_OBSERVATIONS:
+        raise OptimizationError(
+            f"At least {MINIMUM_OBSERVATIONS} observations are required for optimization."
+        )
+    if returns.shape[1] < 2:
+        raise OptimizationError("At least two assets are required for optimization.")
+
+    try:
+        values = returns.to_numpy(dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise OptimizationError("Asset returns must contain only numeric values.") from exc
+
+    if not np.isfinite(values).all():
+        raise OptimizationError("Asset returns must contain only finite values.")
+    if (returns.std(axis=0, ddof=1) <= 0).any():
+        raise OptimizationError("Every asset must have non-zero historical variance.")
+
     asset_count = returns.shape[1]
     if max_weight * asset_count < 1.0 - 1e-12:
         raise ValueError(
@@ -51,6 +70,11 @@ def optimize_portfolio(
     if not np.isfinite(mean_returns).all() or not np.isfinite(covariance).all():
         raise OptimizationError("Historical data produced invalid model parameters.")
 
+    eigenvalues = np.linalg.eigvalsh(covariance)
+    covariance_scale = max(float(np.max(np.abs(eigenvalues))), 1.0)
+    if float(eigenvalues.min()) < -1e-10 * covariance_scale:
+        raise OptimizationError("Estimated covariance matrix is not positive semidefinite.")
+
     def variance(weights: np.ndarray) -> float:
         return float(weights @ covariance @ weights)
 
@@ -64,8 +88,6 @@ def optimize_portfolio(
     }
     initial = np.full(asset_count, 1.0 / asset_count)
 
-    # First find the minimum-variance allocation. This provides a feasible
-    # starting point for the risk-constrained return maximization.
     minimum_variance = minimize(
         fun=variance,
         x0=initial,
@@ -78,6 +100,11 @@ def optimize_portfolio(
         raise OptimizationError("Could not determine a feasible minimum-risk portfolio.")
 
     start = np.asarray(minimum_variance.x, dtype=float)
+    if not np.isfinite(start).all() or abs(float(start.sum()) - 1.0) > 1e-7:
+        raise OptimizationError("Minimum-risk solver returned an invalid allocation.")
+    if (start < -1e-7).any() or (start > max_weight + 1e-7).any():
+        raise OptimizationError("Minimum-risk solver returned weights outside the constraints.")
+
     if volatility(start) > risk_level + 1e-7:
         raise OptimizationError(
             "The requested risk limit is below the minimum achievable portfolio risk."
