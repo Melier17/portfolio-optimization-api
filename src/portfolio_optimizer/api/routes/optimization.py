@@ -12,9 +12,9 @@ router = APIRouter(tags=["portfolio"])
 
 
 class OptimizationResponse(BaseModel):
-    """Stable JSON response contract for an optimized portfolio."""
+    """Response contract required by the Fintual evaluation."""
 
-    weights: dict[str, float]
+    optimal_portfolio: dict[str, float]
     expected_annual_return: float
     annualized_volatility: float
     risk_level: float
@@ -59,7 +59,7 @@ async def optimize(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return OptimizationResponse(
-        weights=result.weights,
+        optimal_portfolio=result.weights,
         expected_annual_return=result.expected_annual_return,
         annualized_volatility=result.annualized_volatility,
         risk_level=risk_level,
