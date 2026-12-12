@@ -2,7 +2,7 @@
 
 A Python REST API that builds constrained portfolios from historical daily asset returns.
 
-**Project status:** The API, automated test suite, CI pipeline, Docker image definition, and public Render deployment are implemented. The production smoke test can be launched manually from GitHub Actions.
+**Project status:** The API, automated test suite, CI pipeline, Docker image definition, and public Render deployment are implemented. PostgreSQL persistence is being introduced behind an optional `DATABASE_URL`; production database provisioning remains a separate reviewed step.
 
 ## What it does
 
@@ -12,6 +12,7 @@ The service accepts a CSV of daily asset returns plus two constraints, then retu
 - Enforces a maximum annualized volatility.
 - Enforces full investment and a maximum weight per asset.
 - Rejects malformed data and infeasible constraints.
+- When `DATABASE_URL` is configured, stores optimization metadata and asset allocations atomically in PostgreSQL.
 
 This is an engineering demonstration, not investment advice or a guarantee of future performance.
 
@@ -20,6 +21,7 @@ This is an engineering demonstration, not investment advice or a guarantee of fu
 - Python 3.11+
 - FastAPI and Pydantic
 - NumPy, Pandas, and SciPy
+- SQLAlchemy 2.x, Alembic, and PostgreSQL (`asyncpg`)
 - Pytest and Ruff
 - Docker and GitHub Actions
 - Render
@@ -29,10 +31,12 @@ This is an engineering demonstration, not investment advice or a guarantee of fu
 ```text
 src/portfolio_optimizer/
 ├── api/routes/       # HTTP endpoints
-├── core/             # Shared configuration
-├── services/         # CSV ingestion and quantitative optimizer
-└── main.py           # ASGI application
-tests/                # Unit and API tests
+├── core/             # Shared configuration and database engine
+├── db/               # SQLAlchemy models
+├── services/         # CSV ingestion, optimizer, and persistence
+└── main.py           # ASGI application and resource lifecycle
+migrations/           # Versioned Alembic migrations
+tests/                # Unit, persistence, and API tests
 docs/                 # Methodology and production architecture
 ```
 
@@ -53,6 +57,18 @@ uvicorn portfolio_optimizer.main:app --reload
 ```
 
 Open `http://localhost:8000/docs` for the interactive API documentation.
+
+### Enable PostgreSQL persistence
+
+Set `DATABASE_URL` to a PostgreSQL connection string. The application normalizes standard `postgresql://` and Render-style `postgres://` URLs to the async `asyncpg` driver.
+
+```bash
+export DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE"
+alembic upgrade head
+uvicorn portfolio_optimizer.main:app --reload
+```
+
+Do not commit real credentials. Without `DATABASE_URL`, the API runs in stateless mode and does not attempt to write history. When persistence is enabled, a successful optimization and all its asset allocations are committed in one transaction. The uploaded CSV and raw return history are not stored. Database migrations are a deliberate release step and are never run automatically at application startup.
 
 Run quality checks:
 
@@ -85,7 +101,7 @@ curl -X POST "http://localhost:8000/optimize-portfolio" \
   -F "max_weight=0.40"
 ```
 
-The response includes the required `optimal_portfolio` object, where each ticker is a key and its portfolio weight is the numeric value. Additional metadata includes expected return, annualized volatility, and the applied constraints.
+The response includes the required `optimal_portfolio` object, where each ticker is a key and its portfolio weight is the numeric value. Additional metadata includes expected return, annualized volatility, and the applied constraints. The response contract remains unchanged by the persistence layer.
 
 The legacy versioned alias `POST /api/v1/optimize-portfolio` is also retained. The health check remains at `GET /api/v1/health`.
 
@@ -99,7 +115,7 @@ The public API is deployed on Render:
 - **Interactive API docs:** https://portfolio-optimization-api-gij7.onrender.com/docs
 - **Health endpoint:** https://portfolio-optimization-api-gij7.onrender.com/api/v1/health
 
-The Render service is configured on the Free plan with automatic deployment disabled. Deployments are therefore controlled manually.
+The Render service is configured on the Free plan with automatic deployment disabled. Deployments are therefore controlled manually. The production service remains stateless until a PostgreSQL instance is provisioned and `DATABASE_URL` is configured.
 
 ### Production smoke test
 

@@ -20,6 +20,20 @@ The free plan may have cold starts or availability limitations. It is suitable f
 
 The API limits an uploaded CSV file to 5 MiB and independently caps the complete HTTP request body at 5 MiB plus 64 KiB for multipart framing and form fields. The ASGI middleware enforces the request-body cap while streaming, including requests that do not provide a `Content-Length` header. Deployments behind another proxy should also configure a compatible request-body limit at that edge.
 
+## Optional PostgreSQL persistence
+
+The application supports PostgreSQL through the `DATABASE_URL` environment variable. The current Render service has no database attached and remains in stateless mode until a database is separately provisioned and approved.
+
+For an environment with a configured database:
+
+1. Store the connection string as a protected environment secret; never commit it.
+2. Apply the Alembic migration with `alembic upgrade head` as a controlled release step.
+3. Verify the migration revision with `alembic current` and check the service logs for a successful database connection.
+4. Deploy the application only after the schema is ready.
+5. Submit a test optimization and verify the run and allocation rows are committed together.
+
+Migrations are intentionally not executed during application startup. Do not enable persistence in production until database cost, network access, credentials, backup, and retention requirements have been reviewed.
+
 ## Docker
 
 Build and run the container locally:

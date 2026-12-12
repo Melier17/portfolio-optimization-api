@@ -2,8 +2,9 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 
 from portfolio_optimizer.core.config import MAX_UPLOAD_BYTES
 from portfolio_optimizer.services.csv_ingestion import DataValidationError, load_returns_csv
@@ -30,6 +31,7 @@ class OptimizationResponse(BaseModel):
     summary="Optimize a constrained investment portfolio",
 )
 async def optimize(
+    request: Request,
     file: Annotated[UploadFile, File(description="CSV with daily decimal returns")],
     risk_level: Annotated[float, Form(gt=0, le=1)],
     max_weight: Annotated[float, Form(gt=0, le=1)],
@@ -58,6 +60,23 @@ async def optimize(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except OptimizationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    repository = getattr(request.app.state, "optimization_repository", None)
+    if repository is not None:
+        try:
+            await repository.save_optimization(
+                weights=result.weights,
+                expected_annual_return=result.expected_annual_return,
+                annualized_volatility=result.annualized_volatility,
+                risk_level=risk_level,
+                max_weight=max_weight,
+                observations=len(returns),
+            )
+        except SQLAlchemyError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Optimization history is temporarily unavailable.",
+            ) from exc
 
     return OptimizationResponse(
         optimal_portfolio=result.weights,
