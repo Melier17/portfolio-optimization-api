@@ -1,7 +1,7 @@
 """CSV parsing and validation for historical asset returns."""
 
 import csv
-from io import BytesIO, StringIO
+from io import StringIO
 
 import numpy as np
 import pandas as pd
