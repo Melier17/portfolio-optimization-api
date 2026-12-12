@@ -64,13 +64,29 @@ Run the checks:
 
 ## API contract
 
-The target endpoint from the exercise is:
+### Health
+
+- GET /api/v1/health
+
+### Portfolio optimization
 
 - POST /api/v1/optimize-portfolio
 - Content type: multipart/form-data
-- Fields: file, risk_level, max_weight
+- Fields:
+  - file: CSV file with daily decimal returns in wide format.
+  - risk_level: maximum annualized volatility as a decimal (0.15 = 15%).
+  - max_weight: maximum allocation per asset as a decimal (0.40 = 40%).
 
-The exact interpretation and units of risk_level will be specified in the quantitative methodology before the optimizer is implemented.
+Example request:
+
+    curl -X POST "http://localhost:8000/api/v1/optimize-portfolio" \
+      -F "file=@returns.csv;type=text/csv" \
+      -F "risk_level=0.20" \
+      -F "max_weight=0.40"
+
+A successful response contains asset weights, estimated annualized return, annualized volatility, the applied constraints, and the number of observations. Invalid data and infeasible constraints return HTTP 422.
+
+See [quantitative methodology](docs/quantitative-methodology.md) for the exact model assumptions and limitations.
 
 ## Engineering decisions
 
