@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pdfParse from "pdf-parse";
 import * as XLSX from "xlsx";
+import Papa from "papaparse";
 
 export const runtime = "nodejs";
 
@@ -28,7 +29,7 @@ function parsePdfTable(text: string): string {
       if (cells.length !== header.length) continue;
       if (!/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(cells[0])) continue;
       if (!cells.slice(1).every((cell) => Number.isFinite(Number(cell.replace(/%$/, ""))))) continue;
-      rows.push(cells.map((cell, index) => index > 0 ? cell.replace(/%$/, "") : cell));
+      rows.push(cells.map((cell, index) => index > 0 && cell.endsWith("%") ? String(Number(cell.slice(0, -1)) / 100) : cell));
     }
     if (rows.length > 1) return rows.map((row) => row.map(csvEscape).join(",")).join("\n");
   }
@@ -70,11 +71,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ detail: "Formato no admitido. Usa CSV, XLSX o PDF." }, { status: 415 });
     }
 
-    const rows = csv.split(/\r?\n/).filter((line) => line.trim().length > 0);
-    const columns = rows[0]?.split(",").map((column) => column.trim()) ?? [];
-    const preview = rows.slice(1, 6).map((line) => line.split(","));
-    if (columns.length < 3 || rows.length < 3) {
-      throw new Error("Se requieren una columna de fecha, al menos dos activos y dos observaciones.");
+    const parsedCsv = Papa.parse<string[]>(csv, { skipEmptyLines: true });
+    if (parsedCsv.errors.length) throw new Error("No se pudo interpretar la tabla del archivo.");
+    const rows = parsedCsv.data;
+    const columns = (rows[0] || []).map((column) => column.trim());
+    const preview = rows.slice(1, 6);
+    if (columns.length < 3 || rows.length < 3 || !DATE_HEADER.test(columns[0])) {
+      throw new Error("Se requiere una primera columna de fecha, al menos dos activos y dos observaciones.");
+    }
+    if (rows.slice(1).some((row) => row.length !== columns.length)) {
+      throw new Error("La tabla contiene filas con un número distinto de columnas.");
     }
 
     return NextResponse.json({
