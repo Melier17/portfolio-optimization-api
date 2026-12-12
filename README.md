@@ -27,7 +27,7 @@ This is an engineering demonstration, not investment advice or a guarantee of fu
 
 ```text
 src/portfolio_optimizer/
-├── api/routes/       # Versioned HTTP endpoints
+├── api/routes/       # HTTP endpoints
 ├── core/             # Shared configuration
 ├── services/         # CSV ingestion and quantitative optimizer
 └── main.py           # ASGI application
@@ -61,15 +61,11 @@ ruff format --check .
 pytest --cov=portfolio_optimizer --cov-report=term-missing
 ```
 
-## API
+## API contract
 
-### Health check
+### Fintual portfolio optimization endpoint
 
-`GET /api/v1/health`
-
-### Optimize a portfolio
-
-`POST /api/v1/optimize-portfolio`
+**Required path:** `POST /optimize-portfolio`
 
 Content type: `multipart/form-data`
 
@@ -82,15 +78,33 @@ Content type: `multipart/form-data`
 Example:
 
 ```bash
-curl -X POST "http://localhost:8000/api/v1/optimize-portfolio" \
-  -F "file=@returns.csv;type=text/csv" \
-  -F "risk_level=0.20" \
+curl -X POST "http://localhost:8000/optimize-portfolio" \\
+  -F "file=@returns.csv;type=text/csv" \\
+  -F "risk_level=0.20" \\
   -F "max_weight=0.40"
 ```
 
-A successful response includes asset weights, estimated annualized return, annualized volatility, the requested constraints, and the number of observations. Invalid input or infeasible constraints return a client error.
+The response includes the required `optimal_portfolio` object, where each ticker is a key and its portfolio weight is the numeric value:
 
-The upload limit is 5 MiB. See [quantitative methodology](docs/quantitative-methodology.md) for assumptions and limitations.
+```json
+{
+  "optimal_portfolio": {
+    "ASSET_A": 0.6,
+    "ASSET_B": 0.4
+  },
+  "expected_annual_return": 0.12,
+  "annualized_volatility": 0.15,
+  "risk_level": 0.20,
+  "max_weight": 0.60,
+  "observations": 252
+}
+```
+
+The numeric values above illustrate the response shape only; they are not a fixed optimizer result.
+
+The legacy versioned alias `POST /api/v1/optimize-portfolio` is also retained. The health check remains at `GET /api/v1/health`.
+
+Invalid input or infeasible constraints return a client error. The upload limit is 5 MiB. See [quantitative methodology](docs/quantitative-methodology.md) for assumptions and limitations.
 
 ## Deployment
 
