@@ -2,7 +2,7 @@
 
 ## Scope and principles
 
-The current API is a stateless synchronous calculation service. A production evolution should preserve its request contract while separating HTTP handling, quantitative computation, and operational concerns.
+The API remains a stateless synchronous calculation service when `DATABASE_URL` is absent. An optional PostgreSQL persistence layer is now implemented for execution metadata and allocations; it does not store uploaded CSV files or raw return histories. Production database provisioning and connection are separate release steps. The HTTP contract and quantitative engine remain independent from persistence.
 
 Goals: horizontal scaling, bounded resource consumption, reproducible model outputs, secure operations, and observable releases.
 
@@ -15,7 +15,9 @@ flowchart LR
     G --> A[FastAPI service]
     A --> V[Validation and CSV ingestion]
     V --> O[Optimization engine]
-    O --> R[JSON response]
+    O --> P[Optional PostgreSQL repository]
+    P --> R[JSON response]
+    O --> R
     A -. telemetry .-> M[Logs, metrics, traces]
     A -. async jobs when needed .-> Q[Queue]
     Q --> W[Worker pool]
@@ -31,7 +33,7 @@ For the exercise and low traffic, calculations remain synchronous. If jobs becom
 | API | FastAPI, Pydantic | Typed contracts, validation, OpenAPI |
 | Quantitative engine | NumPy, Pandas, SciPy | Vectorized statistics and constrained optimization |
 | Async workloads | Celery or Dramatiq with Redis | Isolate long calculations from HTTP workers |
-| Job persistence | PostgreSQL | Durable job state and audit metadata |
+| Execution persistence | PostgreSQL with SQLAlchemy and Alembic | Optional durable run metadata and asset allocations |
 | Temporary files | S3-compatible object storage | Encrypted, lifecycle-managed storage when retention is required |
 | Runtime | Docker on managed containers | Repeatable builds and horizontal scaling |
 | Edge protection | Managed WAF/API gateway | TLS, request limits, rate limiting |
@@ -68,7 +70,7 @@ These are production proposals, not dependencies required by the MVP.
 - Introduce a worker queue only when latency or workload volume justifies asynchronous execution.
 - Retry transient infrastructure failures only; deterministic validation failures should not be retried.
 - Add health/readiness checks, graceful shutdown, and resource limits.
-- Use migrations for durable job state and backward-compatible API changes.
+- Use Alembic migrations for the optional optimization-history schema; apply them as a controlled release step, never automatically at application startup.
 - Monitor latency percentiles, request volume, 4xx/5xx rates, queue depth, worker utilization, and optimization failures.
 
 ## CI/CD and release strategy
@@ -90,4 +92,4 @@ These are production proposals, not dependencies required by the MVP.
 
 ## MVP versus production
 
-Keep the assignment focused: one FastAPI service, validated CSV input, synchronous SciPy optimization, tests, Docker, and CI. Add authentication, database, queue, object storage, and multi-region deployment only when product requirements and traffic justify them.
+Keep the assignment focused: one FastAPI service, validated CSV input, synchronous SciPy optimization, tests, Docker, and CI. The optional PostgreSQL layer stores only execution metadata and allocations when configured. Authentication, queue processing, object storage, and multi-region deployment remain deferred until product requirements and traffic justify them.
