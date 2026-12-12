@@ -49,9 +49,7 @@ def optimize_portfolio(
             f"At least {MINIMUM_OBSERVATIONS} observations are required for optimization."
         )
     if len(returns) > MAX_OBSERVATIONS:
-        raise OptimizationError(
-            f"No more than {MAX_OBSERVATIONS} observations are supported."
-        )
+        raise OptimizationError(f"No more than {MAX_OBSERVATIONS} observations are supported.")
     if returns.shape[1] < 2:
         raise OptimizationError("At least two assets are required for optimization.")
     if returns.shape[1] > MAX_ASSETS:
