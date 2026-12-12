@@ -30,8 +30,7 @@ def test_rejects_csv_with_too_many_assets_before_parsing_rows() -> None:
 def test_rejects_csv_with_too_many_observations() -> None:
     rows = ["asset_a,asset_b"]
     rows.extend(
-        f"{index / 100_000:.6f},{index / 200_000:.6f}"
-        for index in range(MAX_OBSERVATIONS + 1)
+        f"{index / 100_000:.6f},{index / 200_000:.6f}" for index in range(MAX_OBSERVATIONS + 1)
     )
     content = ("\n".join(rows) + "\n").encode()
 
