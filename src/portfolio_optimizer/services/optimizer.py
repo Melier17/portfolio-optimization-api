@@ -117,8 +117,7 @@ def optimize_portfolio(
         raise OptimizationError("Optimizer returned a portfolio above the risk limit.")
 
     weights = {
-        asset: float(weight)
-        for asset, weight in zip(returns.columns, weights_array, strict=True)
+        asset: float(weight) for asset, weight in zip(returns.columns, weights_array, strict=True)
     }
     return OptimizationResult(
         weights=weights,
