@@ -7,26 +7,43 @@ from portfolio_optimizer.main import app
 
 client = TestClient(app)
 
+CSV = (
+    "date,asset_a,asset_b,asset_c\n"
+    "2025-01-01,0.010,0.004,0.006\n"
+    "2025-01-02,-0.004,0.003,0.002\n"
+    "2025-01-03,0.006,-0.002,0.004\n"
+    "2025-01-04,0.002,0.005,-0.001\n"
+    "2025-01-05,-0.003,0.002,0.003\n"
+    "2025-01-06,0.008,0.001,0.005\n"
+    "2025-01-07,0.001,-0.003,0.002\n"
+    "2025-01-08,0.004,0.006,0.001\n"
+)
 
-def test_optimization_endpoint_returns_valid_portfolio() -> None:
-    csv = (
-        "date,asset_a,asset_b,asset_c\n"
-        "2025-01-01,0.010,0.004,0.006\n"
-        "2025-01-02,-0.004,0.003,0.002\n"
-        "2025-01-03,0.006,-0.002,0.004\n"
-        "2025-01-04,0.002,0.005,-0.001\n"
-        "2025-01-05,-0.003,0.002,0.003\n"
-        "2025-01-06,0.008,0.001,0.005\n"
-        "2025-01-07,0.001,-0.003,0.002\n"
-        "2025-01-08,0.004,0.006,0.001\n"
-    )
-    response = client.post(
-        "/api/v1/optimize-portfolio",
-        files={"file": ("returns.csv", csv, "text/csv")},
+
+def _post_optimization(path: str):
+    return client.post(
+        path,
+        files={"file": ("returns.csv", CSV, "text/csv")},
         data={"risk_level": "1.0", "max_weight": "0.60"},
     )
 
+
+def test_fintual_endpoint_returns_required_response_contract() -> None:
+    response = _post_optimization("/optimize-portfolio")
+
     assert response.status_code == 200
     payload = response.json()
-    assert sum(payload["weights"].values()) == pytest.approx(1.0, abs=1e-6)
+    assert "optimal_portfolio" in payload
+    assert isinstance(payload["optimal_portfolio"], dict)
+    assert set(payload["optimal_portfolio"]) == {"asset_a", "asset_b", "asset_c"}
+    assert sum(payload["optimal_portfolio"].values()) == pytest.approx(1.0, abs=1e-6)
+    assert all(0 <= weight <= 0.60 + 1e-6 for weight in payload["optimal_portfolio"].values())
     assert payload["annualized_volatility"] <= 1.0 + 1e-6
+    assert "weights" not in payload
+
+
+def test_versioned_optimization_alias_remains_available() -> None:
+    response = _post_optimization("/api/v1/optimize-portfolio")
+
+    assert response.status_code == 200
+    assert "optimal_portfolio" in response.json()
