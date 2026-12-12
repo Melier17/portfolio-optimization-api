@@ -41,6 +41,9 @@ function createSampleCsv() {
 
 export default function Dashboard() {
   const [file, setFile] = useState<File | null>(null);
+  const [fileLabel, setFileLabel] = useState("");
+  const [preview, setPreview] = useState<{ columns: string[]; rows: string[][]; observations: number; format: string } | null>(null);
+  const [parsing, setParsing] = useState(false);
   const [risk, setRisk] = useState(15);
   const [cap, setCap] = useState(40);
   const [result, setResult] = useState<OptimizationResult | null>(null);
@@ -57,7 +60,7 @@ export default function Dashboard() {
 
   async function runOptimization(selectedFile = file) {
     if (!selectedFile) {
-      setError("Selecciona un archivo CSV para comenzar.");
+      setError("Selecciona un archivo para comenzar.");
       return;
     }
     setLoading(true);
@@ -95,6 +98,8 @@ export default function Dashboard() {
 
   function resetForm() {
     setFile(null);
+    setFileLabel("");
+    setPreview(null);
     setRisk(15);
     setCap(40);
     setResult(null);
@@ -103,29 +108,40 @@ export default function Dashboard() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
-  function handleFileSelection(selected: File | undefined) {
+  async function handleFileSelection(selected: File | undefined) {
     if (!selected) return;
-    if (!selected.name.toLowerCase().endsWith(".csv")) {
-      setFile(null);
-      setError("El archivo debe tener extensión .csv.");
-      setNotice("");
-      return;
+    const extension = selected.name.toLowerCase().split(".").pop();
+    if (!["csv", "xlsx", "pdf"].includes(extension || "")) {
+      setFile(null); setFileLabel(""); setPreview(null);
+      setError("Formato no admitido. Selecciona CSV, Excel (.xlsx) o PDF.");
+      setNotice(""); return;
     }
     if (selected.size === 0 || selected.size > 5 * 1024 * 1024) {
-      setFile(null);
+      setFile(null); setFileLabel(""); setPreview(null);
       setError(selected.size === 0 ? "El archivo está vacío." : "El archivo supera el límite de 5 MB.");
-      setNotice("");
-      return;
+      setNotice(""); return;
     }
-    setFile(selected);
-    setResult(null);
-    setError("");
-    setNotice("Archivo CSV seleccionado. Ajusta los parámetros y ejecuta la optimización.");
+    setParsing(true); setError(""); setNotice(""); setResult(null);
+    const body = new FormData(); body.append("file", selected);
+    try {
+      const response = await fetch("/api/preview-upload", { method: "POST", body });
+      const payload = await response.json() as { detail?: string; csv?: string; columns?: string[]; preview?: string[][]; observations?: number; sourceFormat?: string };
+      if (!response.ok || !payload.csv || !payload.columns || !payload.preview) throw new Error(payload.detail || "No se pudo leer el contenido del archivo.");
+      const normalized = new File([payload.csv], selected.name.replace(/\.[^.]+$/, ".csv"), { type: "text/csv" });
+      setFile(normalized); setFileLabel(selected.name);
+      setPreview({ columns: payload.columns, rows: payload.preview, observations: payload.observations || 0, format: payload.sourceFormat || extension!.toUpperCase() });
+      setNotice("Archivo leído. Revisa la vista previa antes de ejecutar la optimización.");
+    } catch (err) {
+      setFile(null); setFileLabel(""); setPreview(null);
+      setError(err instanceof Error ? err.message : "No fue posible leer el archivo.");
+    } finally { setParsing(false); }
   }
 
   function loadDemo() {
     const demo = createSampleCsv();
     setFile(demo);
+    setFileLabel(demo.name);
+    setPreview({ columns: ["date", "ALFA", "BETA", "GAMMA", "DELTA", "OMEGA"], rows: [], observations: 260, format: "DEMO" });
     setResult(null);
     setError("");
     setNotice("Datos sintéticos de demostración cargados. No representan precios ni rendimientos reales.");
@@ -199,11 +215,12 @@ export default function Dashboard() {
           <div className="work-grid">
             <section className="panel optimizer-panel" id="optimizer">
               <div className="panel-heading"><div><span className="eyebrow">CONFIGURACIÓN</span><h2>Optimiza tu portafolio</h2></div><span className="step-pill">01 / 02</span></div>
-              <label className="upload-zone" htmlFor="csv-upload"><input ref={fileInputRef} id="csv-upload" type="file" accept=".csv,text/csv" onChange={(event) => handleFileSelection(event.target.files?.[0])} /><span className="upload-icon"><CloudUpload size={22} /></span><strong>{file ? file.name : "Arrastra tu archivo CSV aquí"}</strong><small>{file ? `${(file.size / 1024).toFixed(1)} KB · Archivo seleccionado` : "o haz clic para explorar tus archivos"}</small><span className="file-format"><FileSpreadsheet size={13} /> CSV · Máximo 5 MB</span></label>
+              <label className="upload-zone" htmlFor="csv-upload"><input ref={fileInputRef} id="csv-upload" type="file" accept=".csv,.xlsx,.pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf" onChange={(event) => void handleFileSelection(event.target.files?.[0])} /><span className="upload-icon"><CloudUpload size={22} /></span><strong>{parsing ? "Leyendo archivo..." : file ? fileLabel : "Arrastra tu archivo aquí"}</strong><small>{parsing ? "Analizando estructura y contenido..." : file ? `${preview?.format || "CSV"} · ${preview?.observations || 0} observaciones detectadas` : "o haz clic para explorar tus archivos"}</small><span className="file-format"><FileSpreadsheet size={13} /> CSV · XLSX · PDF · Máximo 5 MB</span></label>
+              {preview && <div className="file-preview" aria-live="polite"><div className="preview-heading"><strong>Vista previa del archivo</strong><span>{preview.columns.length} columnas · {preview.observations} filas</span></div><div className="preview-table-wrap"><table className="preview-table"><thead><tr>{preview.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{preview.rows.map((row, index) => <tr key={index}>{preview.columns.map((column, cellIndex) => <td key={column}>{row[cellIndex] ?? "—"}</td>)}</tr>)}{preview.rows.length === 0 && <tr><td colSpan={preview.columns.length}>Datos sintéticos generados para la demostración.</td></tr>}</tbody></table></div><small>La validación cuantitativa completa se ejecutará antes de calcular el portafolio.</small></div>}
               <div className="sample-row"><span>¿No tienes datos a mano?</span><button onClick={loadDemo}>Usar datos de demostración <ArrowUpRight size={13} /></button></div>
               <div className="control-block"><div className="control-label"><div><strong>Nivel máximo de riesgo</strong><small>Volatilidad anual permitida</small></div><output>{risk}%</output></div><input className="range" type="range" min="5" max="50" step="1" value={risk} onChange={(event) => setRisk(Number(event.target.value))} style={{ "--range-progress": `${((risk - 5) / 45) * 100}%` } as React.CSSProperties} /><div className="range-scale"><span>Conservador · 5%</span><span>Agresivo · 50%</span></div></div>
               <div className="control-block"><div className="control-label"><div><strong>Límite por activo</strong><small>Exposición máxima individual</small></div><output>{cap}%</output></div><input className="range" type="range" min="10" max="100" step="5" value={cap} onChange={(event) => setCap(Number(event.target.value))} style={{ "--range-progress": `${((cap - 10) / 90) * 100}%` } as React.CSSProperties} /><div className="range-scale"><span>10% por activo</span><span>100% por activo</span></div></div>
-              <div className="optimizer-actions"><button className="primary-button" onClick={() => runOptimization()} disabled={loading || !file}>{loading ? <><LoaderCircle className="spin" size={17} /> Calculando...</> : <><Sparkles size={17} /> Generar portafolio óptimo <ArrowUpRight size={17} /></>}</button><button className="reset-button" onClick={resetForm} disabled={loading || (!file && !result && !error && risk === 15 && cap === 40)}><RefreshCw size={14} /> Restablecer</button></div>
+              <div className="optimizer-actions"><button className="primary-button" onClick={() => runOptimization()} disabled={loading || parsing || !file}>{loading ? <><LoaderCircle className="spin" size={17} /> Calculando...</> : <><Sparkles size={17} /> Generar portafolio óptimo <ArrowUpRight size={17} /></>}</button><button className="reset-button" onClick={resetForm} disabled={loading || (!file && !result && !error && risk === 15 && cap === 40)}><RefreshCw size={14} /> Restablecer</button></div>
               {error && <div className="alert error"><CircleHelp size={16} />{error}</div>}
               {notice && <div className="alert success"><CheckCircle2 size={16} />{notice}</div>}
             </section>
