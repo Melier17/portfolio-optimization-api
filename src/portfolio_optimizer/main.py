@@ -16,4 +16,8 @@ app = FastAPI(
 )
 
 app.include_router(health_router, prefix="/api/v1")
+
+# The Fintual evaluation contract requires this exact unversioned path.
+app.include_router(optimization_router)
+# Keep the versioned route as a backwards-compatible alias.
 app.include_router(optimization_router, prefix="/api/v1")
