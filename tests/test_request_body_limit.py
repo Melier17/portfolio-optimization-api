@@ -73,6 +73,4 @@ def test_streaming_body_without_content_length_is_limited() -> None:
     assert sent[0]["type"] == "http.response.start"
     assert sent[0]["status"] == 413
     assert sent[1]["type"] == "http.response.body"
-    assert sent[1]["body"] == (
-        b'{"detail":"Request body exceeds the configured size limit."}'
-    )
+    assert sent[1]["body"] == (b'{"detail":"Request body exceeds the configured size limit."}')
