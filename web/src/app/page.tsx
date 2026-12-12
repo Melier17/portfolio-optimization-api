@@ -162,7 +162,7 @@ export default function Dashboard() {
           <span><LockKeyhole size={12} /> CONEXIÓN HTTPS</span>
         </div>
         <div className="profile">
-          <div className="avatar">M</div><div><strong>Mi espacio</strong><span>Cuenta de demostración</span></div><ChevronDown size={16} className="muted-icon" />
+          <div className="avatar">M</div><div><strong>Mi espacio</strong><span>Sesión local de demostración</span></div>
         </div>
       </aside>
 
