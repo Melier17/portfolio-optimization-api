@@ -83,9 +83,7 @@ def test_failed_allocation_rolls_back_the_entire_run() -> None:
             )
 
         async with session_factory() as session:
-            run_count = await session.scalar(
-                select(func.count()).select_from(OptimizationRun)
-            )
+            run_count = await session.scalar(select(func.count()).select_from(OptimizationRun))
             assert run_count == 0
 
         await engine.dispose()
