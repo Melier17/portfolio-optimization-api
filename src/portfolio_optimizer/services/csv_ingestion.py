@@ -1,6 +1,7 @@
 """CSV parsing and validation for historical asset returns."""
 
-from io import BytesIO
+import csv
+from io import StringIO
 
 import numpy as np
 import pandas as pd
@@ -23,15 +24,33 @@ def load_returns_csv(content: bytes) -> pd.DataFrame:
         raise DataValidationError("The uploaded CSV is empty.")
 
     try:
-        frame = pd.read_csv(BytesIO(content))
+        csv_text = content.decode("utf-8-sig")
+        header = next(csv.reader(StringIO(csv_text), strict=True))
+    except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
+        raise DataValidationError("The uploaded file is not a valid CSV.") from exc
+
+    normalized_headers = [column.strip() for column in header]
+    if any(not column for column in normalized_headers):
+        raise DataValidationError("CSV column names must not be empty.")
+    if len(set(normalized_headers)) != len(normalized_headers):
+        raise DataValidationError("CSV column names must be unique.")
+
+    try:
+        frame = pd.read_csv(StringIO(csv_text))
     except (UnicodeDecodeError, pd.errors.ParserError) as exc:
         raise DataValidationError("The uploaded file is not a valid CSV.") from exc
 
     if frame.empty or frame.shape[1] < 2:
         raise DataValidationError("CSV must contain at least two asset columns and observations.")
 
+    # pandas may silently rename duplicate CSV headers (for example, asset and asset.1).
+    # Validate the original header first, then use its normalized names consistently.
+    if len(frame.columns) != len(normalized_headers):
+        raise DataValidationError("CSV header does not match the data columns.")
+    frame.columns = normalized_headers
+
     date_column = frame.columns[0]
-    if str(date_column).strip().lower() in {"date", "datetime", "timestamp"}:
+    if date_column.lower() in {"date", "datetime", "timestamp"}:
         parsed_dates = pd.to_datetime(frame.pop(date_column), errors="coerce", utc=True)
         if parsed_dates.isna().any():
             raise DataValidationError("Date column contains invalid values.")
@@ -39,12 +58,6 @@ def load_returns_csv(content: bytes) -> pd.DataFrame:
             raise DataValidationError("Date column must not contain duplicate observations.")
         frame.index = parsed_dates
         frame = frame.sort_index()
-
-    frame.columns = [str(column).strip() for column in frame.columns]
-    if any(not column for column in frame.columns):
-        raise DataValidationError("Asset names must not be empty.")
-    if len(set(frame.columns)) != len(frame.columns):
-        raise DataValidationError("Asset names must be unique.")
 
     if frame.shape[1] < 2:
         raise DataValidationError("At least two assets are required.")
