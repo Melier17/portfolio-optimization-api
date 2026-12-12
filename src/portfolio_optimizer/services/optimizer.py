@@ -53,6 +53,8 @@ def optimize_portfolio(
 
     if not np.isfinite(values).all():
         raise OptimizationError("Asset returns must contain only finite values.")
+
+    returns = pd.DataFrame(values, columns=returns.columns, index=returns.index)
     if (returns.std(axis=0, ddof=1) <= 0).any():
         raise OptimizationError("Every asset must have non-zero historical variance.")
 
