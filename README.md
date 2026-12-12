@@ -1,23 +1,19 @@
 # Portfolio Optimization API
 
-A Python REST API for constructing constrained investment portfolios from historical daily asset returns.
+A Python REST API that builds constrained portfolios from historical daily asset returns.
 
-> **Status:** Initial implementation in review. Automated checks and public deployment are pending verification.
+**Project status:** Core API, automated tests, CI, container definition, and deployment blueprint are implemented. A public deployment URL is not yet configured.
 
-## Objective
+## What it does
 
-Implement the technical exercise as a maintainable service that accepts a CSV of daily asset returns, a maximum risk level, and a maximum per-asset allocation, then returns an optimized portfolio as JSON.
+The service accepts a CSV of daily asset returns plus two constraints, then returns an optimized long-only portfolio as JSON.
 
-The service is an engineering demonstration. It is not investment advice and must not be used as the sole basis for real financial decisions.
+- Maximizes estimated annualized arithmetic return.
+- Enforces a maximum annualized volatility.
+- Enforces full investment and a maximum weight per asset.
+- Rejects malformed data and infeasible constraints.
 
-## Planned capabilities
-
-- Multipart CSV ingestion with strict schema and data validation.
-- Mean-variance optimization with a maximum annualized-volatility constraint.
-- Long-only portfolio weights with per-asset and fully-invested constraints.
-- Minimum-variance initialization before constrained return maximization.
-- Automated unit, integration, and API tests.
-- Containerized execution and continuous integration.
+This is an engineering demonstration, not investment advice or a guarantee of future performance.
 
 ## Technology
 
@@ -27,75 +23,90 @@ The service is an engineering demonstration. It is not investment advice and mus
 - Pytest and Ruff
 - Docker and GitHub Actions
 
-## Architecture
+## Project structure
 
-The codebase follows a src layout and separates HTTP concerns, validation, data ingestion, and quantitative optimization:
+```text
+src/portfolio_optimizer/
+├── api/routes/       # Versioned HTTP endpoints
+├── core/             # Shared configuration
+├── services/         # CSV ingestion and quantitative optimizer
+└── main.py           # ASGI application
+tests/                # Unit and API tests
+docs/                 # Methodology and production architecture
+```
 
-    src/portfolio_optimizer/
-    ├── api/              # HTTP routes and API composition
-    ├── core/             # Application configuration
-    ├── schemas/          # Request/response contracts
-    ├── services/         # CSV processing and optimization
-    └── main.py           # ASGI application
-    tests/
-    docs/
+## Run locally
 
-## Local development
+Create a virtual environment, activate it, and install the project with development dependencies:
 
-Create and activate a virtual environment, then install the project with development dependencies:
+```bash
+python -m venv .venv
+# macOS/Linux
+source .venv/bin/activate
+# Windows PowerShell
+# .venv\\Scripts\\Activate.ps1
 
-    python -m venv .venv
-    # macOS/Linux
-    source .venv/bin/activate
-    # Windows PowerShell
-    # .venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+uvicorn portfolio_optimizer.main:app --reload
+```
 
-    python -m pip install --upgrade pip
-    python -m pip install -e ".[dev]"
-    uvicorn portfolio_optimizer.main:app --reload
+Open `http://localhost:8000/docs` for the interactive API documentation.
 
-The API documentation will be available at /docs while the development server is running.
+Run quality checks:
 
-Run the checks:
+```bash
+ruff check .
+ruff format --check .
+pytest --cov=portfolio_optimizer --cov-report=term-missing
+```
 
-    ruff check .
-    ruff format --check .
-    pytest
+## API
 
-## API contract
+### Health check
 
-### Health
+`GET /api/v1/health`
 
-- GET /api/v1/health
+### Optimize a portfolio
 
-### Portfolio optimization
+`POST /api/v1/optimize-portfolio`
 
-- POST /api/v1/optimize-portfolio
-- Content type: multipart/form-data
-- Fields:
-  - file: CSV file with daily decimal returns in wide format.
-  - risk_level: maximum annualized volatility as a decimal (0.15 = 15%).
-  - max_weight: maximum allocation per asset as a decimal (0.40 = 40%).
+Content type: `multipart/form-data`
 
-Example request:
+| Field | Type | Description |
+|---|---|---|
+| `file` | CSV upload | Daily simple returns in wide format, as decimal values |
+| `risk_level` | Decimal | Maximum annualized volatility; `0.15` means 15% |
+| `max_weight` | Decimal | Maximum weight per asset; `0.40` means 40% |
 
-    curl -X POST "http://localhost:8000/api/v1/optimize-portfolio" \
-      -F "file=@returns.csv;type=text/csv" \
-      -F "risk_level=0.20" \
-      -F "max_weight=0.40"
+Example:
 
-A successful response contains asset weights, estimated annualized return, annualized volatility, the applied constraints, and the number of observations. Invalid data and infeasible constraints return HTTP 422.
+```bash
+curl -X POST "http://localhost:8000/api/v1/optimize-portfolio" \
+  -F "file=@returns.csv;type=text/csv" \
+  -F "risk_level=0.20" \
+  -F "max_weight=0.40"
+```
 
-See [quantitative methodology](docs/quantitative-methodology.md) for the exact model assumptions and limitations.
+A successful response includes asset weights, estimated annualized return, annualized volatility, the requested constraints, and the number of observations. Invalid input or infeasible constraints return a client error.
 
-## Engineering decisions
+The upload limit is 5 MiB. See [quantitative methodology](docs/quantitative-methodology.md) for assumptions and limitations.
 
-1. Separation of concerns: HTTP handlers will orchestrate services, not contain financial calculations.
-2. Explicit mathematical assumptions: return frequency, annualization, risk measure, and constraints will be documented and tested.
-3. Input validation at the boundary: malformed, non-finite, or insufficient data must fail with actionable errors.
-4. Reproducibility: the same valid input and configuration should produce stable results within numerical tolerances.
-5. No unsupported claims: deployment, performance, and test coverage will only be reported after they are verified.
+## Deployment
+
+A Render blueprint is provided in `render.yaml`. Deployment still requires creating/connecting a Render service from the repository and confirming the resulting public URL. See [deployment guide](docs/deployment.md).
+
+A Docker image can also be built and run:
+
+```bash
+docker build -t portfolio-optimization-api .
+docker run --rm -p 8000:8000 portfolio-optimization-api
+```
+
+## Production architecture
+
+The production-oriented architecture, including API gateway, stateless application instances, asynchronous processing options, persistence, observability, CI/CD, and security considerations, is documented in [architecture.md](docs/architecture.md).
 
 ## License
 
-MIT. See LICENSE.
+MIT. See [LICENSE](LICENSE).
