@@ -16,6 +16,10 @@ The blueprint currently disables automatic deploys. This allows deployments to b
 
 The free plan may have cold starts or availability limitations. It is suitable for a demonstration, not a production availability commitment.
 
+## Upload request limits
+
+The API limits an uploaded CSV file to 5 MiB and independently caps the complete HTTP request body at 5 MiB plus 64 KiB for multipart framing and form fields. The ASGI middleware enforces the request-body cap while streaming, including requests that do not provide a `Content-Length` header. Deployments behind another proxy should also configure a compatible request-body limit at that edge.
+
 ## Docker
 
 Build and run the container locally:

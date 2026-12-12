@@ -3,8 +3,10 @@
 from fastapi import FastAPI
 
 from portfolio_optimizer import __version__
+from portfolio_optimizer.api.middleware import RequestBodyLimitMiddleware
 from portfolio_optimizer.api.routes.health import router as health_router
 from portfolio_optimizer.api.routes.optimization import router as optimization_router
+from portfolio_optimizer.core.config import MAX_REQUEST_BODY_BYTES
 
 app = FastAPI(
     title="Portfolio Optimization API",
@@ -14,6 +16,8 @@ app = FastAPI(
     redoc_url="/redoc",
     openapi_url="/openapi.json",
 )
+
+app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=MAX_REQUEST_BODY_BYTES)
 
 app.include_router(health_router, prefix="/api/v1")
 
