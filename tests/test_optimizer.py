@@ -75,8 +75,10 @@ def test_accepts_singular_covariance_from_identical_assets() -> None:
 
 def test_rejects_optimizer_input_with_too_many_observations() -> None:
     frame = pd.DataFrame(
-        {"asset_a": np.linspace(0.001, 0.01, MAX_OBSERVATIONS + 1),
-         "asset_b": np.linspace(0.002, 0.02, MAX_OBSERVATIONS + 1)}
+        {
+            "asset_a": np.linspace(0.001, 0.01, MAX_OBSERVATIONS + 1),
+            "asset_b": np.linspace(0.002, 0.02, MAX_OBSERVATIONS + 1),
+        }
     )
 
     with pytest.raises(OptimizationError, match="observations"):
