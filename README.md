@@ -2,7 +2,7 @@
 
 A Python REST API that builds constrained portfolios from historical daily asset returns.
 
-**Project status:** Core API, automated tests, CI, container definition, and deployment blueprint are implemented. A public deployment URL is not yet configured.
+**Project status:** The API, automated test suite, CI pipeline, Docker image definition, and public Render deployment are implemented. The production smoke test can be launched manually from GitHub Actions.
 
 ## What it does
 
@@ -22,6 +22,7 @@ This is an engineering demonstration, not investment advice or a guarantee of fu
 - NumPy, Pandas, and SciPy
 - Pytest and Ruff
 - Docker and GitHub Actions
+- Render
 
 ## Project structure
 
@@ -84,23 +85,7 @@ curl -X POST "http://localhost:8000/optimize-portfolio" \
   -F "max_weight=0.40"
 ```
 
-The response includes the required `optimal_portfolio` object, where each ticker is a key and its portfolio weight is the numeric value:
-
-```json
-{
-  "optimal_portfolio": {
-    "ASSET_A": 0.6,
-    "ASSET_B": 0.4
-  },
-  "expected_annual_return": 0.12,
-  "annualized_volatility": 0.15,
-  "risk_level": 0.20,
-  "max_weight": 0.60,
-  "observations": 252
-}
-```
-
-The numeric values above illustrate the response shape only; they are not a fixed optimizer result.
+The response includes the required `optimal_portfolio` object, where each ticker is a key and its portfolio weight is the numeric value. Additional metadata includes expected return, annualized volatility, and the applied constraints.
 
 The legacy versioned alias `POST /api/v1/optimize-portfolio` is also retained. The health check remains at `GET /api/v1/health`.
 
@@ -108,7 +93,21 @@ Invalid input or infeasible constraints return a client error. The upload limit 
 
 ## Deployment
 
-A Render blueprint is provided in `render.yaml`. Deployment still requires creating/connecting a Render service from the repository and confirming the resulting public URL. See [deployment guide](docs/deployment.md).
+The public API is deployed on Render:
+
+- **Base URL:** https://portfolio-optimization-api-gij7.onrender.com
+- **Interactive API docs:** https://portfolio-optimization-api-gij7.onrender.com/docs
+- **Health endpoint:** https://portfolio-optimization-api-gij7.onrender.com/api/v1/health
+
+The Render service is configured on the Free plan with automatic deployment disabled. Deployments are therefore controlled manually.
+
+### Production smoke test
+
+GitHub Actions includes a manually triggered production smoke test. In the repository, open **Actions → Production smoke test → Run workflow**. Keep the default base URL or provide another HTTPS deployment URL.
+
+The workflow waits for the health endpoint, submits a representative CSV to `POST /optimize-portfolio`, and validates the response contract, full-investment constraint, per-asset cap, and volatility limit. This test targets the deployed service; it is distinct from the local FastAPI integration tests.
+
+See [deployment guide](docs/deployment.md) for operational details.
 
 A Docker image can also be built and run:
 

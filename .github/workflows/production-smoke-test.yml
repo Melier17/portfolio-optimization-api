@@ -1,0 +1,75 @@
+name: Production smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Public base URL of the deployed API"
+        required: true
+        default: "https://portfolio-optimization-api-gij7.onrender.com"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: Validate deployed optimization endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_URL: ${{ inputs.base_url }}
+    steps:
+      - name: Validate input URL
+        run: |
+          case "$BASE_URL" in
+            https://*) ;;
+            *) echo "::error::BASE_URL must use HTTPS"; exit 1 ;;
+          esac
+
+      - name: Wait for service health
+        run: |
+          for attempt in $(seq 1 18); do
+            if curl --fail --silent --show-error --max-time 10 "$BASE_URL/api/v1/health" >/dev/null; then
+              echo "Health check passed."
+              exit 0
+            fi
+            echo "Service not ready (attempt $attempt/18); waiting 10 seconds..."
+            sleep 10
+          done
+          echo "::error::Service did not become healthy within 3 minutes."
+          exit 1
+
+      - name: Submit representative CSV
+        run: |
+          cat > returns.csv <<'CSV'
+          date,asset_a,asset_b,asset_c
+          2025-01-01,0.010,0.004,0.006
+          2025-01-02,-0.004,0.003,0.002
+          2025-01-03,0.006,-0.002,0.004
+          2025-01-04,0.002,0.005,-0.001
+          2025-01-05,-0.003,0.002,0.003
+          2025-01-06,0.008,0.001,0.005
+          2025-01-07,0.001,-0.003,0.002
+          2025-01-08,0.004,0.006,0.001
+          CSV
+
+          curl --fail --silent --show-error --max-time 90 \
+            --request POST "$BASE_URL/optimize-portfolio" \
+            --form "file=@returns.csv;type=text/csv" \
+            --form "risk_level=1.0" \
+            --form "max_weight=0.60" \
+            --output response.json
+
+          echo "API response:"
+          cat response.json
+
+      - name: Assert response contract and constraints
+        run: |
+          jq --exit-status '
+            (.optimal_portfolio | type == "object") and
+            ((.optimal_portfolio | keys | sort) == ["asset_a", "asset_b", "asset_c"]) and
+            ([.optimal_portfolio[]] | all(. >= 0 and . <= 0.600001)) and
+            (([.optimal_portfolio[]] | add) >= 0.999999) and
+            (([.optimal_portfolio[]] | add) <= 1.000001) and
+            (.annualized_volatility | type == "number" and . <= 1.000001)
+          ' response.json
