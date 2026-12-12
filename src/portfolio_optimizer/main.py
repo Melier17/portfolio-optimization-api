@@ -1,12 +1,46 @@
 """ASGI application entry point."""
 
+import os
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
+
 from fastapi import FastAPI
+from sqlalchemy import text
 
 from portfolio_optimizer import __version__
 from portfolio_optimizer.api.middleware import RequestBodyLimitMiddleware
 from portfolio_optimizer.api.routes.health import router as health_router
 from portfolio_optimizer.api.routes.optimization import router as optimization_router
 from portfolio_optimizer.core.config import MAX_REQUEST_BODY_BYTES
+from portfolio_optimizer.core.database import create_database_engine, create_session_factory
+from portfolio_optimizer.services.persistence import OptimizationRepository
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """Initialize optional persistence resources and release them on shutdown."""
+    database_url = os.getenv("DATABASE_URL")
+    engine = None
+    application.state.optimization_repository = None
+
+    if database_url:
+        engine = create_database_engine(database_url)
+        try:
+            async with engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
+        except Exception:
+            await engine.dispose()
+            raise
+        application.state.optimization_repository = OptimizationRepository(
+            create_session_factory(engine)
+        )
+
+    try:
+        yield
+    finally:
+        if engine is not None:
+            await engine.dispose()
+
 
 app = FastAPI(
     title="Portfolio Optimization API",
@@ -15,6 +49,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
+    lifespan=lifespan,
 )
 
 app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=MAX_REQUEST_BODY_BYTES)
