@@ -5,8 +5,6 @@ from fastapi.testclient import TestClient
 
 from portfolio_optimizer.main import app
 
-client = TestClient(app)
-
 CSV = (
     "date,asset_a,asset_b,asset_c\n"
     "2025-01-01,0.010,0.004,0.006\n"
@@ -20,7 +18,14 @@ CSV = (
 )
 
 
-def _post_optimization(path: str):
+@pytest.fixture
+def client():
+    """Run each request inside the application lifespan."""
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _post_optimization(client: TestClient, path: str):
     return client.post(
         path,
         files={"file": ("returns.csv", CSV, "text/csv")},
@@ -28,8 +33,8 @@ def _post_optimization(path: str):
     )
 
 
-def test_fintual_endpoint_returns_required_response_contract() -> None:
-    response = _post_optimization("/optimize-portfolio")
+def test_fintual_endpoint_returns_required_response_contract(client: TestClient) -> None:
+    response = _post_optimization(client, "/optimize-portfolio")
 
     assert response.status_code == 200
     payload = response.json()
@@ -42,14 +47,14 @@ def test_fintual_endpoint_returns_required_response_contract() -> None:
     assert "weights" not in payload
 
 
-def test_versioned_optimization_alias_remains_available() -> None:
-    response = _post_optimization("/api/v1/optimize-portfolio")
+def test_versioned_optimization_alias_remains_available(client: TestClient) -> None:
+    response = _post_optimization(client, "/api/v1/optimize-portfolio")
 
     assert response.status_code == 200
     assert "optimal_portfolio" in response.json()
 
 
-def test_unsupported_upload_content_type_returns_415() -> None:
+def test_unsupported_upload_content_type_returns_415(client: TestClient) -> None:
     response = client.post(
         "/optimize-portfolio",
         files={"file": ("payload.bin", b"not a csv", "application/pdf")},
@@ -60,7 +65,7 @@ def test_unsupported_upload_content_type_returns_415() -> None:
     assert response.json()["detail"] == "Upload a CSV file."
 
 
-def test_upload_over_five_mib_returns_413() -> None:
+def test_upload_over_five_mib_returns_413(client: TestClient) -> None:
     oversized_csv = b"x" * (5 * 1024 * 1024 + 1)
     response = client.post(
         "/optimize-portfolio",
@@ -72,7 +77,7 @@ def test_upload_over_five_mib_returns_413() -> None:
     assert response.json()["detail"] == "CSV file exceeds the 5 MiB limit."
 
 
-def test_invalid_csv_returns_422() -> None:
+def test_invalid_csv_returns_422(client: TestClient) -> None:
     response = client.post(
         "/optimize-portfolio",
         files={"file": ("empty.csv", b"", "text/csv")},
