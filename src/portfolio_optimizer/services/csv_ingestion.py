@@ -61,9 +61,7 @@ def load_returns_csv(content: bytes) -> pd.DataFrame:
         raise DataValidationError("Daily simple returns must be greater than -100%.")
 
     if len(frame) < MINIMUM_OBSERVATIONS:
-        raise DataValidationError(
-            f"At least {MINIMUM_OBSERVATIONS} observations are required."
-        )
+        raise DataValidationError(f"At least {MINIMUM_OBSERVATIONS} observations are required.")
 
     if (frame.std(axis=0, ddof=1) <= 0).any():
         raise DataValidationError("Every asset must have non-zero historical variance.")
