@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from portfolio_optimizer.core.config import MAX_ASSETS, MAX_OBSERVATIONS
+from portfolio_optimizer.services import optimizer
 from portfolio_optimizer.services.optimizer import OptimizationError, optimize_portfolio
 
 
@@ -69,6 +71,50 @@ def test_accepts_singular_covariance_from_identical_assets() -> None:
         rel=1e-5,
     )
     assert sum(result.weights.values()) == pytest.approx(1.0, abs=1e-7)
+
+
+def test_rejects_optimizer_input_with_too_many_observations() -> None:
+    frame = pd.DataFrame(
+        {"asset_a": np.linspace(0.001, 0.01, MAX_OBSERVATIONS + 1),
+         "asset_b": np.linspace(0.002, 0.02, MAX_OBSERVATIONS + 1)}
+    )
+
+    with pytest.raises(OptimizationError, match="observations"):
+        optimize_portfolio(frame, risk_level=0.30, max_weight=0.60)
+
+
+def test_rejects_optimizer_input_with_too_many_assets() -> None:
+    frame = pd.DataFrame(
+        np.tile(np.arange(1, MAX_ASSETS + 2, dtype=float), (2, 1)),
+        columns=[f"asset_{index}" for index in range(MAX_ASSETS + 1)],
+    )
+
+    with pytest.raises(OptimizationError, match="assets"):
+        optimize_portfolio(frame, risk_level=0.30, max_weight=0.01)
+
+
+def test_wraps_covariance_eigendecomposition_failure(
+    returns: pd.DataFrame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_eigendecomposition(_matrix: np.ndarray) -> np.ndarray:
+        raise np.linalg.LinAlgError("synthetic decomposition failure")
+
+    monkeypatch.setattr(optimizer.np.linalg, "eigvalsh", fail_eigendecomposition)
+
+    with pytest.raises(OptimizationError, match="covariance matrix stability"):
+        optimize_portfolio(returns, risk_level=0.30, max_weight=0.60)
+
+
+def test_wraps_minimum_variance_solver_failure(
+    returns: pd.DataFrame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_solver(*_args: object, **_kwargs: object) -> object:
+        raise np.linalg.LinAlgError("synthetic solver failure")
+
+    monkeypatch.setattr(optimizer, "minimize", fail_solver)
+
+    with pytest.raises(OptimizationError, match="Minimum-risk solver failed"):
+        optimize_portfolio(returns, risk_level=0.30, max_weight=0.60)
 
 
 @pytest.mark.parametrize(
