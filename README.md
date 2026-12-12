@@ -2,7 +2,7 @@
 
 A Python REST API for constructing constrained investment portfolios from historical daily asset returns.
 
-> **Status:** Initial foundation. The optimization endpoint and deployment are not implemented yet.
+> **Status:** Initial implementation in review. Automated checks and public deployment are pending verification.
 
 ## Objective
 
@@ -13,9 +13,9 @@ The service is an engineering demonstration. It is not investment advice and mus
 ## Planned capabilities
 
 - Multipart CSV ingestion with strict schema and data validation.
-- Explicitly documented risk metric and optimization objective.
+- Mean-variance optimization with a maximum annualized-volatility constraint.
 - Long-only portfolio weights with per-asset and fully-invested constraints.
-- Deterministic optimization behavior and meaningful failure responses.
+- Minimum-variance initialization before constrained return maximization.
 - Automated unit, integration, and API tests.
 - Containerized execution and continuous integration.
 
@@ -98,4 +98,4 @@ See [quantitative methodology](docs/quantitative-methodology.md) for the exact m
 
 ## License
 
-MIT. See LICENSE once the license file is added.
+MIT. See LICENSE.
