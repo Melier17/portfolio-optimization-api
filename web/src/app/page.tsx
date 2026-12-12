@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bell, CheckCircle2,
+  Activity, ArrowUpRight, BarChart3, Bell, CheckCircle2,
   ChevronDown, CircleHelp, CloudUpload, FileSpreadsheet, LayoutDashboard,
   LoaderCircle, LockKeyhole, Menu, PieChart, RefreshCw, ShieldCheck,
   SlidersHorizontal, Sparkles, Wallet, X,
@@ -18,7 +18,6 @@ type OptimizationResult = {
 };
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://portfolio-optimization-api-gij7.onrender.com").replace(/\/$/, "");
-const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
 
 function createSampleCsv() {
@@ -68,7 +67,7 @@ export default function Dashboard() {
     body.append("risk_level", String(risk / 100));
     body.append("max_weight", String(cap / 100));
     try {
-      const response = await fetch(`${API_URL}/optimize-portfolio`, { method: "POST", body });
+      const response = await fetch("/api/optimize-portfolio", { method: "POST", body });
       const payload = await response.json();
       if (!response.ok) {
         const detail = typeof payload.detail === "string" ? payload.detail : "No fue posible optimizar el portafolio.";
@@ -134,7 +133,7 @@ export default function Dashboard() {
             <button className="mobile-menu icon-button" onClick={() => setMobileOpen(true)} aria-label="Abrir menú"><Menu size={20} /></button>
             <span className="breadcrumb">Workspace <span>/</span> <b>Resumen general</b></span>
           </div>
-          <div className="topbar-actions"><span className="market-status"><i /> API disponible</span><button className="icon-button notification" aria-label="Notificaciones"><Bell size={18} /><i /></button><div className="top-avatar">M</div></div>
+          <div className="topbar-actions"><span className="market-status"><i /> API REST</span><button className="icon-button notification" aria-label="Notificaciones"><Bell size={18} /><i /></button><div className="top-avatar">M</div></div>
         </header>
 
         <div className="content" id="overview">
