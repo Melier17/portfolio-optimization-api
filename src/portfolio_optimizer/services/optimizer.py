@@ -6,7 +6,12 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from portfolio_optimizer.core.config import MINIMUM_OBSERVATIONS, TRADING_DAYS_PER_YEAR
+from portfolio_optimizer.core.config import (
+    MAX_ASSETS,
+    MAX_OBSERVATIONS,
+    MINIMUM_OBSERVATIONS,
+    TRADING_DAYS_PER_YEAR,
+)
 
 
 class OptimizationError(RuntimeError):
@@ -43,12 +48,16 @@ def optimize_portfolio(
         raise OptimizationError(
             f"At least {MINIMUM_OBSERVATIONS} observations are required for optimization."
         )
+    if len(returns) > MAX_OBSERVATIONS:
+        raise OptimizationError(f"No more than {MAX_OBSERVATIONS} observations are supported.")
     if returns.shape[1] < 2:
         raise OptimizationError("At least two assets are required for optimization.")
+    if returns.shape[1] > MAX_ASSETS:
+        raise OptimizationError(f"No more than {MAX_ASSETS} assets are supported.")
 
     try:
         values = returns.to_numpy(dtype=float)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise OptimizationError("Asset returns must contain only numeric values.") from exc
 
     if not np.isfinite(values).all():
@@ -72,7 +81,11 @@ def optimize_portfolio(
     if not np.isfinite(mean_returns).all() or not np.isfinite(covariance).all():
         raise OptimizationError("Historical data produced invalid model parameters.")
 
-    eigenvalues = np.linalg.eigvalsh(covariance)
+    try:
+        eigenvalues = np.linalg.eigvalsh(covariance)
+    except (np.linalg.LinAlgError, FloatingPointError, ValueError) as exc:
+        raise OptimizationError("Could not validate covariance matrix stability.") from exc
+
     covariance_scale = max(float(np.max(np.abs(eigenvalues))), np.finfo(float).tiny)
     if float(eigenvalues.min()) < -1e-10 * covariance_scale:
         raise OptimizationError("Estimated covariance matrix is not positive semidefinite.")
@@ -91,19 +104,27 @@ def optimize_portfolio(
     initial = np.full(asset_count, 1.0 / asset_count)
 
     # The minimum-variance solution provides a feasible start for the risk-constrained stage.
-    minimum_variance = minimize(
-        fun=variance,
-        x0=initial,
-        method="SLSQP",
-        bounds=bounds,
-        constraints=[budget_constraint],
-        options={"maxiter": 2_000, "ftol": 1e-12},
-    )
+    try:
+        minimum_variance = minimize(
+            fun=variance,
+            x0=initial,
+            method="SLSQP",
+            bounds=bounds,
+            constraints=[budget_constraint],
+            options={"maxiter": 2_000, "ftol": 1e-12},
+        )
+    except (np.linalg.LinAlgError, FloatingPointError, ValueError, RuntimeError) as exc:
+        raise OptimizationError("Minimum-risk solver failed numerically.") from exc
+
     if not minimum_variance.success:
         raise OptimizationError("Could not determine a feasible minimum-risk portfolio.")
 
     start = np.asarray(minimum_variance.x, dtype=float)
-    if not np.isfinite(start).all() or abs(float(start.sum()) - 1.0) > 1e-7:
+    if (
+        start.shape != (asset_count,)
+        or not np.isfinite(start).all()
+        or abs(float(start.sum()) - 1.0) > 1e-7
+    ):
         raise OptimizationError("Minimum-risk solver returned an invalid allocation.")
     if (start < -1e-7).any() or (start > max_weight + 1e-7).any():
         raise OptimizationError("Minimum-risk solver returned weights outside the constraints.")
@@ -113,17 +134,21 @@ def optimize_portfolio(
             "The requested risk limit is below the minimum achievable portfolio risk."
         )
 
-    result = minimize(
-        fun=lambda weights: -float(mean_returns @ weights),
-        x0=start,
-        method="SLSQP",
-        bounds=bounds,
-        constraints=[
-            budget_constraint,
-            {"type": "ineq", "fun": lambda weights: risk_level**2 - variance(weights)},
-        ],
-        options={"maxiter": 2_000, "ftol": 1e-12},
-    )
+    try:
+        result = minimize(
+            fun=lambda weights: -float(mean_returns @ weights),
+            x0=start,
+            method="SLSQP",
+            bounds=bounds,
+            constraints=[
+                budget_constraint,
+                {"type": "ineq", "fun": lambda weights: risk_level**2 - variance(weights)},
+            ],
+            options={"maxiter": 2_000, "ftol": 1e-12},
+        )
+    except (np.linalg.LinAlgError, FloatingPointError, ValueError, RuntimeError) as exc:
+        raise OptimizationError("Return-maximization solver failed numerically.") from exc
+
     if not result.success:
         raise OptimizationError(
             "No feasible portfolio was found for the supplied risk limit and constraints."
@@ -132,7 +157,8 @@ def optimize_portfolio(
     weights_array = np.asarray(result.x, dtype=float)
     tolerance = 1e-7
     if (
-        not np.isfinite(weights_array).all()
+        weights_array.shape != (asset_count,)
+        or not np.isfinite(weights_array).all()
         or abs(float(weights_array.sum()) - 1.0) > tolerance
         or (weights_array < -tolerance).any()
         or (weights_array > max_weight + tolerance).any()

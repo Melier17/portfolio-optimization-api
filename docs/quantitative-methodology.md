@@ -8,14 +8,14 @@ This is a technical demonstration, not investment advice or a guarantee of futur
 
 ## Input data
 
-The API accepts a CSV in wide format:
+The API accepts a wide-format CSV:
 
 - Each row represents one observation date.
 - Each asset is represented by one numeric column.
 - Values are daily simple returns expressed as decimals (for example, `0.01` means 1%).
 - The date/index column is used as the observation index and is not treated as an asset return.
 
-The ingestion layer validates the uploaded data before optimization. Missing, non-numeric, non-finite, or insufficient observations are rejected.
+The ingestion layer validates the uploaded data before optimization. Missing, non-numeric, non-finite, or insufficient observations are rejected. To bound CPU and memory use, an upload is limited to 5 MiB, 10,000 observations, and 100 assets. The optimizer enforces the row and asset limits independently, including when called without the HTTP/CSV layer.
 
 ## Annualization
 
@@ -48,7 +48,7 @@ Subject to:
 
 Both `risk_level` and `max_weight` are decimal inputs. For example, `risk_level=0.15` means a 15% annualized volatility limit and `max_weight=0.40` means no asset may exceed 40%.
 
-The implementation validates the optimizer input independently of the CSV ingestion layer, including numeric, finite, multi-asset, and non-zero-variance requirements. It symmetrizes the estimated covariance matrix and checks that it is positive semidefinite within a numerical tolerance. Singular covariance matrices are not rejected automatically: perfectly correlated assets can produce a valid singular matrix, so the solver is tested against that case.
+The implementation validates the optimizer input independently of the CSV ingestion layer, including numeric, finite, multi-asset, and non-zero-variance requirements. It symmetrizes the estimated covariance matrix and checks that it is positive semidefinite within a relative numerical tolerance. Failures during covariance decomposition or numerical solver execution are converted into controlled optimization errors. Singular covariance matrices are not rejected automatically: perfectly correlated assets can produce a valid singular matrix, so the solver is tested against that case.
 
 The implementation first solves a minimum-variance problem under the allocation constraints. This solution is then used as the starting point for the return-maximization problem with the additional volatility constraint. SciPy's SLSQP solver is used for both stages, and the returned minimum-risk allocation is checked before it is used as the second solver's starting point.
 

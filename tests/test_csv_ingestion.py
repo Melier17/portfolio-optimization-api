@@ -2,6 +2,7 @@
 
 import pytest
 
+from portfolio_optimizer.core.config import MAX_ASSETS, MAX_OBSERVATIONS
 from portfolio_optimizer.services.csv_ingestion import DataValidationError, load_returns_csv
 
 
@@ -16,6 +17,25 @@ def test_normalizes_headers_and_accepts_utf8_bom() -> None:
     content = csv_text.encode("utf-8")
     frame = load_returns_csv(content)
     assert list(frame.columns) == ["asset_a", "asset_b"]
+
+
+def test_rejects_csv_with_too_many_assets_before_parsing_rows() -> None:
+    columns = [f"asset_{index}" for index in range(MAX_ASSETS + 1)]
+    content = (",".join(columns) + "\n" + ",".join(["0.01"] * len(columns)) + "\n").encode()
+
+    with pytest.raises(DataValidationError, match="assets"):
+        load_returns_csv(content)
+
+
+def test_rejects_csv_with_too_many_observations() -> None:
+    rows = ["asset_a,asset_b"]
+    rows.extend(
+        f"{index / 100_000:.6f},{index / 200_000:.6f}" for index in range(MAX_OBSERVATIONS + 1)
+    )
+    content = ("\n".join(rows) + "\n").encode()
+
+    with pytest.raises(DataValidationError, match="observations"):
+        load_returns_csv(content)
 
 
 @pytest.mark.parametrize(
