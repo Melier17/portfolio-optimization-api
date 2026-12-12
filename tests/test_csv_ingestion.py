@@ -28,9 +28,8 @@ def test_rejects_csv_with_too_many_assets_before_parsing_rows() -> None:
 
 
 def test_rejects_csv_with_too_many_observations() -> None:
-    rows = ["date,asset_a,asset_b"]
+    rows = ["asset_a,asset_b"]
     rows.extend(
-        f"2025-01-{(index % 28) + 1:02d}T00:{(index // 28) % 60:02d}:00Z,"
         f"{index / 100_000:.6f},{index / 200_000:.6f}"
         for index in range(MAX_OBSERVATIONS + 1)
     )
