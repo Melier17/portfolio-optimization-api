@@ -38,9 +38,15 @@ async def optimize(
     if file.content_type not in accepted_types:
         raise HTTPException(status_code=415, detail="Upload a CSV file.")
 
-    content = await file.read()
-    if len(content) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="CSV file exceeds the 5 MiB limit.")
+    max_bytes = 5 * 1024 * 1024
+    chunks: list[bytes] = []
+    total_bytes = 0
+    while chunk := await file.read(64 * 1024):
+        total_bytes += len(chunk)
+        if total_bytes > max_bytes:
+            raise HTTPException(status_code=413, detail="CSV file exceeds the 5 MiB limit.")
+        chunks.append(chunk)
+    content = b"".join(chunks)
 
     try:
         returns = load_returns_csv(content)
