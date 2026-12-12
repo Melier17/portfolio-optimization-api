@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel
 
+from portfolio_optimizer.core.config import MAX_UPLOAD_BYTES
 from portfolio_optimizer.services.csv_ingestion import DataValidationError, load_returns_csv
 from portfolio_optimizer.services.optimizer import OptimizationError, optimize_portfolio
 
@@ -38,7 +39,7 @@ async def optimize(
     if file.content_type not in accepted_types:
         raise HTTPException(status_code=415, detail="Upload a CSV file.")
 
-    max_bytes = 5 * 1024 * 1024
+    max_bytes = MAX_UPLOAD_BYTES
     chunks: list[bytes] = []
     total_bytes = 0
     while chunk := await file.read(64 * 1024):
