@@ -1,0 +1,26 @@
+"""Tests for CSV ingestion and validation."""
+
+import pytest
+
+from portfolio_optimizer.services.csv_ingestion import DataValidationError, load_returns_csv
+
+
+def test_loads_valid_wide_csv() -> None:
+    frame = load_returns_csv(b"date,asset_a,asset_b\n2025-01-01,0.01,0.02\n2025-01-02,-0.01,0.03\n")
+    assert list(frame.columns) == ["asset_a", "asset_b"]
+    assert len(frame) == 2
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"",
+        b"asset_a,asset_b\n0.01,0.02\n",
+        b"date,asset_a,asset_b\n2025-01-01,,0.02\n2025-01-02,0.01,0.03\n",
+        b"date,asset_a,asset_b\ninvalid,0.01,0.02\n2025-01-02,0.02,0.03\n",
+        b"date,asset_a,asset_b\n2025-01-01,-1.0,0.02\n2025-01-02,0.02,0.03\n",
+    ],
+)
+def test_rejects_invalid_csv(content: bytes) -> None:
+    with pytest.raises(DataValidationError):
+        load_returns_csv(content)
