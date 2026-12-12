@@ -44,7 +44,11 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Apply database migrations
-        run: alembic upgrade head
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
+          alembic upgrade head
 
       - name: Lint
         run: ruff check .
