@@ -79,8 +79,27 @@ export async function POST(request: NextRequest) {
     if (columns.length < 3 || rows.length < 3 || !DATE_HEADER.test(columns[0])) {
       throw new Error("Se requiere una primera columna de fecha, al menos dos activos y dos observaciones.");
     }
+    if (columns.some((column) => !column) || new Set(columns).size !== columns.length) {
+      throw new Error("Los nombres de las columnas deben ser únicos y no pueden estar vacíos.");
+    }
     if (rows.slice(1).some((row) => row.length !== columns.length)) {
       throw new Error("La tabla contiene filas con un número distinto de columnas.");
+    }
+    const dates = rows.slice(1).map((row) => row[0]?.trim() || "");
+    if (dates.some((date) => !date || Number.isNaN(Date.parse(date)))) {
+      throw new Error("La primera columna debe contener fechas válidas.");
+    }
+    if (new Set(dates).size !== dates.length) {
+      throw new Error("La columna de fechas contiene observaciones duplicadas.");
+    }
+    const invalidValue = rows.slice(1).some((row) =>
+      row.slice(1).some((cell) => {
+        const value = Number(cell);
+        return cell.trim() === "" || !Number.isFinite(value) || value <= -1;
+      })
+    );
+    if (invalidValue) {
+      throw new Error("Las columnas de activos deben contener rendimientos numéricos decimales mayores que -100%.");
     }
 
     return NextResponse.json({
