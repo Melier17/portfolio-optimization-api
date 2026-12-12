@@ -11,6 +11,16 @@ def test_loads_valid_wide_csv() -> None:
     assert len(frame) == 2
 
 
+def test_normalizes_headers_and_accepts_utf8_bom() -> None:
+    content = (
+        "\ufeffdate, asset_a ,asset_b\n"
+        "2025-01-01,0.01,0.02\n"
+        "2025-01-02,-0.01,0.03\n"
+    ).encode("utf-8")
+    frame = load_returns_csv(content)
+    assert list(frame.columns) == ["asset_a", "asset_b"]
+
+
 @pytest.mark.parametrize(
     "content",
     [
@@ -19,6 +29,9 @@ def test_loads_valid_wide_csv() -> None:
         b"date,asset_a,asset_b\n2025-01-01,,0.02\n2025-01-02,0.01,0.03\n",
         b"date,asset_a,asset_b\ninvalid,0.01,0.02\n2025-01-02,0.02,0.03\n",
         b"date,asset_a,asset_b\n2025-01-01,-1.0,0.02\n2025-01-02,0.02,0.03\n",
+        b"date,asset_a,asset_a\n2025-01-01,0.01,0.02\n2025-01-02,0.02,0.03\n",
+        b"date,asset_a, asset_a \n2025-01-01,0.01,0.02\n2025-01-02,0.02,0.03\n",
+        b"date,,asset_b\n2025-01-01,0.01,0.02\n2025-01-02,0.02,0.03\n",
     ],
 )
 def test_rejects_invalid_csv(content: bytes) -> None:
