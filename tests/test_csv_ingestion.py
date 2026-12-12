@@ -12,11 +12,7 @@ def test_loads_valid_wide_csv() -> None:
 
 
 def test_normalizes_headers_and_accepts_utf8_bom() -> None:
-    content = (
-        "\ufeffdate, asset_a ,asset_b\n"
-        "2025-01-01,0.01,0.02\n"
-        "2025-01-02,-0.01,0.03\n"
-    ).encode("utf-8")
+    content = "\ufeffdate, asset_a ,asset_b\n2025-01-01,0.01,0.02\n2025-01-02,-0.01,0.03\n".encode("utf-8")
     frame = load_returns_csv(content)
     assert list(frame.columns) == ["asset_a", "asset_b"]
 
