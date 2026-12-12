@@ -73,7 +73,7 @@ def optimize_portfolio(
         raise OptimizationError("Historical data produced invalid model parameters.")
 
     eigenvalues = np.linalg.eigvalsh(covariance)
-    covariance_scale = max(float(np.max(np.abs(eigenvalues))), 1.0)
+    covariance_scale = max(float(np.max(np.abs(eigenvalues))), np.finfo(float).tiny)
     if float(eigenvalues.min()) < -1e-10 * covariance_scale:
         raise OptimizationError("Estimated covariance matrix is not positive semidefinite.")
 
@@ -90,6 +90,7 @@ def optimize_portfolio(
     }
     initial = np.full(asset_count, 1.0 / asset_count)
 
+    # The minimum-variance solution provides a feasible start for the risk-constrained stage.
     minimum_variance = minimize(
         fun=variance,
         x0=initial,
