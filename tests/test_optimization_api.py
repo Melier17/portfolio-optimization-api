@@ -47,3 +47,37 @@ def test_versioned_optimization_alias_remains_available() -> None:
 
     assert response.status_code == 200
     assert "optimal_portfolio" in response.json()
+
+
+def test_unsupported_upload_content_type_returns_415() -> None:
+    response = client.post(
+        "/optimize-portfolio",
+        files={"file": ("payload.bin", b"not a csv", "application/pdf")},
+        data={"risk_level": "1.0", "max_weight": "0.60"},
+    )
+
+    assert response.status_code == 415
+    assert response.json()["detail"] == "Upload a CSV file."
+
+
+def test_upload_over_five_mib_returns_413() -> None:
+    oversized_csv = b"x" * (5 * 1024 * 1024 + 1)
+    response = client.post(
+        "/optimize-portfolio",
+        files={"file": ("large.csv", oversized_csv, "text/csv")},
+        data={"risk_level": "1.0", "max_weight": "0.60"},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "CSV file exceeds the 5 MiB limit."
+
+
+def test_invalid_csv_returns_422() -> None:
+    response = client.post(
+        "/optimize-portfolio",
+        files={"file": ("empty.csv", b"", "text/csv")},
+        data={"risk_level": "1.0", "max_weight": "0.60"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "The uploaded CSV is empty."
