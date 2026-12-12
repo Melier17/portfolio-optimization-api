@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowUpRight, BarChart3, Bell, CheckCircle2,
-  ChevronDown, CircleHelp, CloudUpload, FileSpreadsheet, LayoutDashboard,
+  CircleHelp, CloudUpload, FileSpreadsheet, LayoutDashboard,
   LoaderCircle, LockKeyhole, Menu, PieChart, RefreshCw, ShieldCheck,
   SlidersHorizontal, Sparkles, Wallet, X,
 } from "lucide-react";
@@ -48,6 +48,8 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const allocations = useMemo(() => result
     ? Object.entries(result.optimal_portfolio).sort((a, b) => b[1] - a[1])
@@ -68,18 +70,57 @@ export default function Dashboard() {
     body.append("max_weight", String(cap / 100));
     try {
       const response = await fetch("/api/optimize-portfolio", { method: "POST", body });
-      const payload = await response.json();
+      const responseText = await response.text();
+      let payload: Record<string, unknown> = {};
+      try {
+        payload = responseText ? JSON.parse(responseText) as Record<string, unknown> : {};
+      } catch {
+        throw new Error("La API devolvió una respuesta inesperada. Inténtalo nuevamente.");
+      }
       if (!response.ok) {
         const detail = typeof payload.detail === "string" ? payload.detail : "No fue posible optimizar el portafolio.";
         throw new Error(detail);
       }
-      setResult(payload as OptimizationResult);
+      if (!payload.optimal_portfolio || typeof payload.expected_annual_return !== "number" || typeof payload.annualized_volatility !== "number") {
+        throw new Error("La respuesta de la API no contiene los resultados esperados.");
+      }
+      setResult(payload as unknown as OptimizationResult);
       setNotice("Optimización completada por el servicio cuantitativo.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo conectar con la API. Inténtalo de nuevo.");
     } finally {
       setLoading(false);
     }
+  }
+
+  function resetForm() {
+    setFile(null);
+    setRisk(15);
+    setCap(40);
+    setResult(null);
+    setError("");
+    setNotice("Configuración restablecida. Puedes cargar un nuevo CSV.");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function handleFileSelection(selected: File | undefined) {
+    if (!selected) return;
+    if (!selected.name.toLowerCase().endsWith(".csv")) {
+      setFile(null);
+      setError("El archivo debe tener extensión .csv.");
+      setNotice("");
+      return;
+    }
+    if (selected.size === 0 || selected.size > 5 * 1024 * 1024) {
+      setFile(null);
+      setError(selected.size === 0 ? "El archivo está vacío." : "El archivo supera el límite de 5 MB.");
+      setNotice("");
+      return;
+    }
+    setFile(selected);
+    setResult(null);
+    setError("");
+    setNotice("Archivo CSV seleccionado. Ajusta los parámetros y ejecuta la optimización.");
   }
 
   function loadDemo() {
@@ -133,13 +174,13 @@ export default function Dashboard() {
             <button className="mobile-menu icon-button" onClick={() => setMobileOpen(true)} aria-label="Abrir menú"><Menu size={20} /></button>
             <span className="breadcrumb">Workspace <span>/</span> <b>Resumen general</b></span>
           </div>
-          <div className="topbar-actions"><span className="market-status"><i /> API REST</span><button className="icon-button notification" aria-label="Notificaciones"><Bell size={18} /><i /></button><div className="top-avatar">M</div></div>
+          <div className="topbar-actions"><span className="market-status"><i /> API REST</span><div className="notification-wrap"><button className="icon-button notification" aria-label="Abrir centro de actividad" aria-expanded={notificationsOpen} aria-controls="activity-panel" onClick={() => setNotificationsOpen((open) => !open)}><Bell size={18} /></button>{notificationsOpen && <div className="activity-panel" id="activity-panel" role="status"><div className="activity-panel-head"><strong>Centro de actividad</strong><button onClick={() => setNotificationsOpen(false)} aria-label="Cerrar notificaciones"><X size={15} /></button></div><p><i className="activity-dot" /> API REST configurada</p><p><i className={result ? "activity-dot" : "activity-dot muted"} /> {result ? "Última optimización completada" : "Aún no hay optimizaciones"}</p><p><i className={file ? "activity-dot" : "activity-dot muted"} /> {file ? "Archivo listo: " + file.name : "No hay archivos seleccionados"}</p><small>Estado en tiempo real de esta sesión.</small></div>}</div><div className="top-avatar" title="Sesión local de demostración">M</div></div>
         </header>
 
         <div className="content" id="overview">
           <div className="page-heading">
             <div><div className="eyebrow">CENTRO DE ANÁLISIS <span>•</span> CUANTITATIVO</div><h1>Tu portafolio, <em>optimizado.</em></h1><p>Convierte datos históricos en decisiones de asignación respaldadas por modelos cuantitativos.</p></div>
-            <button className="date-chip"><Activity size={15} /> Modelo Markowitz <ChevronDown size={14} /></button>
+            <div className="date-chip" aria-label="Modelo activo: Markowitz"><Activity size={15} /> Modelo Markowitz activo</div>
           </div>
 
           <div className="hero-strip">
@@ -158,11 +199,11 @@ export default function Dashboard() {
           <div className="work-grid">
             <section className="panel optimizer-panel" id="optimizer">
               <div className="panel-heading"><div><span className="eyebrow">CONFIGURACIÓN</span><h2>Optimiza tu portafolio</h2></div><span className="step-pill">01 / 02</span></div>
-              <label className="upload-zone" htmlFor="csv-upload"><input id="csv-upload" type="file" accept=".csv,text/csv" onChange={(event) => { setFile(event.target.files?.[0] || null); setResult(null); setError(""); }} /><span className="upload-icon"><CloudUpload size={22} /></span><strong>{file ? file.name : "Arrastra tu archivo CSV aquí"}</strong><small>{file ? `${(file.size / 1024).toFixed(1)} KB · Archivo seleccionado` : "o haz clic para explorar tus archivos"}</small><span className="file-format"><FileSpreadsheet size={13} /> CSV · Máximo 5 MB</span></label>
+              <label className="upload-zone" htmlFor="csv-upload"><input ref={fileInputRef} id="csv-upload" type="file" accept=".csv,text/csv" onChange={(event) => handleFileSelection(event.target.files?.[0])} /><span className="upload-icon"><CloudUpload size={22} /></span><strong>{file ? file.name : "Arrastra tu archivo CSV aquí"}</strong><small>{file ? `${(file.size / 1024).toFixed(1)} KB · Archivo seleccionado` : "o haz clic para explorar tus archivos"}</small><span className="file-format"><FileSpreadsheet size={13} /> CSV · Máximo 5 MB</span></label>
               <div className="sample-row"><span>¿No tienes datos a mano?</span><button onClick={loadDemo}>Usar datos de demostración <ArrowUpRight size={13} /></button></div>
               <div className="control-block"><div className="control-label"><div><strong>Nivel máximo de riesgo</strong><small>Volatilidad anual permitida</small></div><output>{risk}%</output></div><input className="range" type="range" min="5" max="50" step="1" value={risk} onChange={(event) => setRisk(Number(event.target.value))} style={{ "--range-progress": `${((risk - 5) / 45) * 100}%` } as React.CSSProperties} /><div className="range-scale"><span>Conservador · 5%</span><span>Agresivo · 50%</span></div></div>
               <div className="control-block"><div className="control-label"><div><strong>Límite por activo</strong><small>Exposición máxima individual</small></div><output>{cap}%</output></div><input className="range" type="range" min="10" max="100" step="5" value={cap} onChange={(event) => setCap(Number(event.target.value))} style={{ "--range-progress": `${((cap - 10) / 90) * 100}%` } as React.CSSProperties} /><div className="range-scale"><span>10% por activo</span><span>100% por activo</span></div></div>
-              <button className="primary-button" onClick={() => runOptimization()} disabled={loading || !file}>{loading ? <><LoaderCircle className="spin" size={17} /> Calculando...</> : <><Sparkles size={17} /> Generar portafolio óptimo <ArrowUpRight size={17} /></>}</button>
+              <div className="optimizer-actions"><button className="primary-button" onClick={() => runOptimization()} disabled={loading || !file}>{loading ? <><LoaderCircle className="spin" size={17} /> Calculando...</> : <><Sparkles size={17} /> Generar portafolio óptimo <ArrowUpRight size={17} /></>}</button><button className="reset-button" onClick={resetForm} disabled={loading || (!file && !result && !error && risk === 15 && cap === 40)}><RefreshCw size={14} /> Restablecer</button></div>
               {error && <div className="alert error"><CircleHelp size={16} />{error}</div>}
               {notice && <div className="alert success"><CheckCircle2 size={16} />{notice}</div>}
             </section>
