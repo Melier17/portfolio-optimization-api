@@ -78,9 +78,9 @@ Content type: `multipart/form-data`
 Example:
 
 ```bash
-curl -X POST "http://localhost:8000/optimize-portfolio" \\
-  -F "file=@returns.csv;type=text/csv" \\
-  -F "risk_level=0.20" \\
+curl -X POST "http://localhost:8000/optimize-portfolio" \
+  -F "file=@returns.csv;type=text/csv" \
+  -F "risk_level=0.20" \
   -F "max_weight=0.40"
 ```
 
