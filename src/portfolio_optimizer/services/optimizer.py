@@ -29,9 +29,8 @@ def optimize_portfolio(
 ) -> OptimizationResult:
     """Maximize annualized expected arithmetic return under a volatility cap.
 
-    risk_level is an annualized standard-deviation limit in decimal units
-    (0.15 means 15%). The portfolio is long-only, fully invested, and each
-    asset is capped at max_weight.
+    risk_level is an annualized standard-deviation limit in decimal units.
+    The portfolio is long-only, fully invested, and each asset is capped.
     """
     if not 0 < risk_level <= 1:
         raise ValueError("risk_level must be greater than 0 and at most 1.")
@@ -58,34 +57,63 @@ def optimize_portfolio(
     def volatility(weights: np.ndarray) -> float:
         return float(np.sqrt(max(variance(weights), 0.0)))
 
-    def risk_constraint(weights: np.ndarray) -> float:
-        return risk_level**2 - variance(weights)
-
-    initial = np.full(asset_count, 1.0 / asset_count)
     bounds = [(0.0, max_weight)] * asset_count
-    constraints = [
-        {"type": "eq", "fun": lambda weights: float(np.sum(weights) - 1.0)},
-        {"type": "ineq", "fun": risk_constraint},
-    ]
+    budget_constraint = {
+        "type": "eq",
+        "fun": lambda weights: float(np.sum(weights) - 1.0),
+    }
+    initial = np.full(asset_count, 1.0 / asset_count)
 
-    result = minimize(
-        fun=lambda weights: -float(mean_returns @ weights),
+    # First find the minimum-variance allocation. This provides a feasible
+    # starting point for the risk-constrained return maximization.
+    minimum_variance = minimize(
+        fun=variance,
         x0=initial,
         method="SLSQP",
         bounds=bounds,
-        constraints=constraints,
+        constraints=[budget_constraint],
         options={"maxiter": 2_000, "ftol": 1e-12},
     )
+    if not minimum_variance.success:
+        raise OptimizationError("Could not determine a feasible minimum-risk portfolio.")
 
+    start = np.asarray(minimum_variance.x, dtype=float)
+    if volatility(start) > risk_level + 1e-7:
+        raise OptimizationError(
+            "The requested risk limit is below the minimum achievable portfolio risk."
+        )
+
+    result = minimize(
+        fun=lambda weights: -float(mean_returns @ weights),
+        x0=start,
+        method="SLSQP",
+        bounds=bounds,
+        constraints=[
+            budget_constraint,
+            {"type": "ineq", "fun": lambda weights: risk_level**2 - variance(weights)},
+        ],
+        options={"maxiter": 2_000, "ftol": 1e-12},
+    )
     if not result.success:
         raise OptimizationError(
             "No feasible portfolio was found for the supplied risk limit and constraints."
         )
 
-    weights_array = np.clip(result.x, 0.0, max_weight)
-    weights_array = weights_array / weights_array.sum()
+    weights_array = np.asarray(result.x, dtype=float)
+    tolerance = 1e-7
+    if (
+        not np.isfinite(weights_array).all()
+        or abs(float(weights_array.sum()) - 1.0) > tolerance
+        or (weights_array < -tolerance).any()
+        or (weights_array > max_weight + tolerance).any()
+    ):
+        raise OptimizationError("Optimizer returned weights outside the allocation constraints.")
 
-    if volatility(weights_array) > risk_level + 1e-7:
+    weights_array = np.maximum(weights_array, 0.0)
+    weights_array /= weights_array.sum()
+    if (weights_array > max_weight + tolerance).any():
+        raise OptimizationError("Normalized weights exceed the per-asset allocation cap.")
+    if volatility(weights_array) > risk_level + tolerance:
         raise OptimizationError("Optimizer returned a portfolio above the risk limit.")
 
     weights = {
