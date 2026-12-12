@@ -55,3 +55,32 @@ def test_minimum_variance_start_can_find_low_risk_portfolio() -> None:
 
     assert result.annualized_volatility <= 0.01 + 1e-7
     assert sum(result.weights.values()) == pytest.approx(1.0, abs=1e-7)
+
+
+def test_accepts_singular_covariance_from_identical_assets() -> None:
+    rng = np.random.default_rng(19)
+    asset_returns = rng.normal(0.0004, 0.008, 300)
+    frame = pd.DataFrame({"asset_a": asset_returns, "asset_b": asset_returns})
+
+    result = optimize_portfolio(frame, risk_level=0.20, max_weight=0.60)
+
+    assert result.annualized_volatility == pytest.approx(
+        np.std(asset_returns, ddof=1) * np.sqrt(252),
+        rel=1e-5,
+    )
+    assert sum(result.weights.values()) == pytest.approx(1.0, abs=1e-7)
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        pd.DataFrame({"asset_a": [0.01]}),
+        pd.DataFrame({"asset_a": [0.01, 0.02]}),
+        pd.DataFrame({"asset_a": [0.01, 0.02], "asset_b": [0.02, np.nan]}),
+        pd.DataFrame({"asset_a": [0.01, 0.02], "asset_b": [0.02, np.inf]}),
+        pd.DataFrame({"asset_a": [0.01, 0.01], "asset_b": [0.02, 0.03]}),
+    ],
+)
+def test_rejects_invalid_optimizer_input(frame: pd.DataFrame) -> None:
+    with pytest.raises(OptimizationError):
+        optimize_portfolio(frame, risk_level=0.30, max_weight=0.60)

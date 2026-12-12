@@ -48,7 +48,9 @@ Subject to:
 
 Both `risk_level` and `max_weight` are decimal inputs. For example, `risk_level=0.15` means a 15% annualized volatility limit and `max_weight=0.40` means no asset may exceed 40%.
 
-The implementation first solves a minimum-variance problem under the allocation constraints. This solution is then used as the starting point for the return-maximization problem with the additional volatility constraint. SciPy's SLSQP solver is used for both stages.
+The implementation validates the optimizer input independently of the CSV ingestion layer, including numeric, finite, multi-asset, and non-zero-variance requirements. It symmetrizes the estimated covariance matrix and checks that it is positive semidefinite within a numerical tolerance. Singular covariance matrices are not rejected automatically: perfectly correlated assets can produce a valid singular matrix, so the solver is tested against that case.
+
+The implementation first solves a minimum-variance problem under the allocation constraints. This solution is then used as the starting point for the return-maximization problem with the additional volatility constraint. SciPy's SLSQP solver is used for both stages, and the returned minimum-risk allocation is checked before it is used as the second solver's starting point.
 
 If the allocation cap makes full investment impossible, or the requested volatility is below the minimum achievable volatility, the API rejects the request rather than returning an invalid portfolio.
 
