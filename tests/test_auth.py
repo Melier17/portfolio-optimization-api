@@ -187,3 +187,17 @@ def test_login_rate_limit_is_scoped_to_email(account_client: TestClient) -> None
         json={"email": "other@example.com", "password": "wrong-password-123"},
     )
     assert other_email.status_code == 401
+
+
+def test_registration_rate_limit_blocks_repeated_attempts(account_client: TestClient) -> None:
+    credentials = {"email": "registration-limit@example.com", "password": "unique-password-123"}
+    first = account_client.post("/api/v1/auth/register", json=credentials)
+    assert first.status_code == 201
+
+    for _ in range(4):
+        duplicate = account_client.post("/api/v1/auth/register", json=credentials)
+        assert duplicate.status_code == 409
+
+    blocked = account_client.post("/api/v1/auth/register", json=credentials)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
