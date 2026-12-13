@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from portfolio_optimizer.db.models import RateLimitBucket
 
-LOGIN_MAX_ATTEMPTS = 5
+LOGIN_MAX_ATTEMPTS = 10
 LOGIN_WINDOW = timedelta(minutes=15)
 REGISTER_MAX_ATTEMPTS = 5
 REGISTER_WINDOW = timedelta(hours=1)
@@ -31,7 +31,7 @@ async def enforce_auth_rate_limit(
     identifier: str,
     secret: str,
 ) -> None:
-    """Atomically count authentication attempts across application instances."""
+    """Atomically count all authentication requests across application instances."""
     if action == "login":
         maximum, window = LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW
     elif action == "register":
