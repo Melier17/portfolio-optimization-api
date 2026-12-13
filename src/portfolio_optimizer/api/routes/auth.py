@@ -1,4 +1,4 @@
-"Registration and cookie-based session endpoints."""
+"""Registration and cookie-based session endpoints."""
 
 import os
 from datetime import datetime
@@ -111,9 +111,7 @@ async def register(
 
 
 @router.post("/login", response_model=AccountResponse)
-async def login(
-    credentials: Credentials, request: Request, response: Response
-) -> AccountResponse:
+async def login(credentials: Credentials, request: Request, response: Response) -> AccountResponse:
     """Verify credentials and establish a protected session."""
     factory = _repository(request)
     secret = _secret()
