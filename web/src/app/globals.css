@@ -45,3 +45,28 @@
 /* Responsive asset allocation bar chart */
 .bar-chart-section{border-top:1px solid #1d2d40;margin-top:19px;padding-top:16px}.bar-chart-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}.bar-chart-heading strong{font:700 11px Manrope;color:#e8f1f8}.bar-chart-heading span{font-size:9px;color:#8296a9}.allocation-bar-chart{width:100%;height:230px;min-width:0}
 @media(max-width:380px){.bar-chart-heading{align-items:flex-start;flex-direction:column;gap:4px}.allocation-bar-chart{height:210px}}
+
+
+/* Portfolio risk and performance analytics */
+.risk-analytics{margin-top:14px;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:11px}
+.risk-analytics-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
+.risk-analytics-heading h2{font:700 16px Manrope;margin:5px 0 0;letter-spacing:-.3px}
+.risk-note{font-size:9px;color:#8296a9}
+.risk-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.risk-metric-card{min-width:0;padding:15px;border:1px solid #26394b;border-radius:9px;background:#0d1926}
+.risk-metric-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#a3b3c3;font-size:10px}
+.risk-symbol{width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;font-size:9px;font-weight:700}
+.risk-symbol.green{background:#173c38;color:var(--green)}
+.risk-symbol.blue{background:#1a3451;color:var(--blue)}
+.risk-symbol.amber{background:#403625;color:var(--amber)}
+.risk-metric-card>strong{display:block;margin:12px 0 7px;font:700 25px Manrope;letter-spacing:-.7px;color:#edf4fb}
+.risk-metric-card>strong small{font:500 11px 'DM Sans',sans-serif;color:#8195a9}
+.risk-metric-card p{min-height:43px;margin:0;color:#91a3b5;font-size:9px;line-height:1.6}
+.risk-metric-card>small{display:block;margin-top:9px;padding-top:9px;border-top:1px solid #1d2d40;color:#6f879c;font-size:8px;line-height:1.5}
+.risk-usage-track{height:6px;margin:13px 0 10px;border-radius:8px;background:#263749;overflow:hidden}
+.risk-usage-track i{height:100%;display:block;border-radius:8px;background:linear-gradient(90deg,#5ee0b5,#f2c879)}
+.risk-empty{min-height:76px;display:flex;align-items:center;justify-content:center;gap:10px;color:#8296a9;font-size:10px}
+.risk-empty svg{color:var(--green)}
+.risk-disclaimer{margin:13px 0 0;color:#71869a;font-size:8px;line-height:1.5}
+@media(max-width:900px){.risk-metric-grid{grid-template-columns:1fr 1fr}.risk-metric-card:last-child{grid-column:1/-1}}
+@media(max-width:600px){.risk-analytics{padding:15px}.risk-analytics-heading{align-items:flex-start;flex-direction:column;gap:5px}.risk-metric-grid{grid-template-columns:1fr}.risk-metric-card:last-child{grid-column:auto}.risk-metric-card p{min-height:0}}
