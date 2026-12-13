@@ -18,6 +18,8 @@ async function forward(request: NextRequest, context: Context) {
   const headers = new Headers();
   const cookie = request.headers.get("cookie");
   if (cookie) headers.set("cookie", cookie);
+  const origin = request.headers.get("origin");
+  if (origin) headers.set("origin", origin);
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
   const init: RequestInit = { method: request.method, headers, cache: "no-store" };
