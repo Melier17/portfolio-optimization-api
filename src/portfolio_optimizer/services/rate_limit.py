@@ -51,12 +51,8 @@ async def enforce_auth_rate_limit(
         .on_conflict_do_update(
             index_elements=[RateLimitBucket.key_hash],
             set_={
-                "attempts": case(
-                    (expired, 1), else_=RateLimitBucket.attempts + 1
-                ),
-                "window_started_at": case(
-                    (expired, now), else_=RateLimitBucket.window_started_at
-                ),
+                "attempts": case((expired, 1), else_=RateLimitBucket.attempts + 1),
+                "window_started_at": case((expired, now), else_=RateLimitBucket.window_started_at),
             },
         )
         .returning(RateLimitBucket.attempts, RateLimitBucket.window_started_at)
