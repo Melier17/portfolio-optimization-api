@@ -66,6 +66,8 @@ async def enforce_auth_rate_limit(
     await session.commit()
 
     if attempts > maximum:
+        if window_started_at.tzinfo is None:
+            window_started_at = window_started_at.replace(tzinfo=UTC)
         elapsed = now - window_started_at
         retry_after = max(1, int((window - elapsed).total_seconds()))
         raise HTTPException(
