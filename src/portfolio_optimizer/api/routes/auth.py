@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import selectinload
 
 from portfolio_optimizer.db.models import OptimizationRun, User
+from portfolio_optimizer.services.rate_limit import enforce_auth_rate_limit
 from portfolio_optimizer.services.auth import (
     create_session_token,
     hash_password,
@@ -96,6 +97,12 @@ async def register(
     secret = _secret()
     normalized_email = str(credentials.email).strip().lower()
     async with factory() as session:
+        await enforce_auth_rate_limit(
+            session,
+            action="register",
+            identifier=normalized_email,
+            secret=secret,
+        )
         user = User(email=normalized_email, password_hash=hash_password(credentials.password))
         session.add(user)
         try:
@@ -135,6 +142,12 @@ async def login(credentials: Credentials, request: Request, response: Response) 
     async with factory() as session:
         user = await session.scalar(select(User).where(User.email == normalized_email))
         if user is None or not verify_password(credentials.password, user.password_hash):
+            await enforce_auth_rate_limit(
+                session,
+                action="login",
+                identifier=normalized_email,
+                secret=secret,
+            )
             raise HTTPException(status_code=401, detail="Email or password is incorrect.")
     response.set_cookie(
         COOKIE_NAME,
