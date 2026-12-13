@@ -1,7 +1,7 @@
 """Integration tests for account registration, sessions, and private history."""
 
-import asyncio
 from collections.abc import Iterator
+from contextlib import asynccontextmanager
 from uuid import UUID
 
 import pytest
@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from portfolio_optimizer.api.routes.auth import router as auth_router
+from portfolio_optimizer.api.routes.optimization import router as optimization_router
 from portfolio_optimizer.core.database import create_session_factory
 from portfolio_optimizer.db.models import Base
 from portfolio_optimizer.services.auth import (
@@ -20,24 +21,40 @@ from portfolio_optimizer.services.auth import (
 )
 from portfolio_optimizer.services.persistence import OptimizationRepository
 
+CSV_ROWS = (
+    "date,{a},{b},{c}\n"
+    "2025-01-01,0.010,0.004,0.006\n"
+    "2025-01-02,-0.004,0.003,0.002\n"
+    "2025-01-03,0.006,-0.002,0.004\n"
+    "2025-01-04,0.002,0.005,-0.001\n"
+    "2025-01-05,-0.003,0.002,0.003\n"
+    "2025-01-06,0.008,0.001,0.005\n"
+    "2025-01-07,0.001,-0.003,0.002\n"
+    "2025-01-08,0.004,0.006,0.001\n"
+)
+
 
 @pytest.fixture
 def account_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """Provide an isolated SQLite-backed account API for each test."""
-    async def setup_database():
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
         engine = create_async_engine("sqlite+aiosqlite:///:memory:")
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
-        return engine, create_session_factory(engine)
+        session_factory = create_session_factory(engine)
+        app.state.session_factory = session_factory
+        app.state.optimization_repository = OptimizationRepository(session_factory)
+        yield
+        await engine.dispose()
 
-    engine, session_factory = asyncio.run(setup_database())
-    app = FastAPI()
+    app = FastAPI(lifespan=lifespan)
     app.include_router(auth_router, prefix="/api/v1")
-    app.state.session_factory = session_factory
+    app.include_router(optimization_router)
     monkeypatch.setenv("AUTH_SECRET_KEY", "test-secret-key-with-at-least-32-characters")
     with TestClient(app, base_url="https://testserver") as client:
         yield client
-    asyncio.run(engine.dispose())
 
 
 def test_password_hashing_and_session_token_validation() -> None:
@@ -88,15 +105,23 @@ def test_registration_login_current_account_and_logout(account_client: TestClien
     assert bad_login.status_code == 401
 
 
-def test_history_is_private_to_the_authenticated_account(account_client: TestClient) -> None:
-    repository = OptimizationRepository(account_client.app.state.session_factory)
+def _optimize(client: TestClient, prefix: str) -> None:
+    csv_data = CSV_ROWS.format(a=f"{prefix}_A", b=f"{prefix}_B", c=f"{prefix}_C")
+    response = client.post(
+        "/optimize-portfolio",
+        files={"file": ("returns.csv", csv_data, "text/csv")},
+        data={"risk_level": "1.0", "max_weight": "1.0"},
+    )
+    assert response.status_code == 200
 
+
+def test_history_is_private_to_the_authenticated_account(account_client: TestClient) -> None:
     first = account_client.post(
         "/api/v1/auth/register",
         json={"email": "first@example.com", "password": "first-unique-password-123"},
     )
     assert first.status_code == 201
-    first_id = UUID(first.json()["id"])
+    _optimize(account_client, "FIRST")
 
     account_client.post("/api/v1/auth/logout")
     second = account_client.post(
@@ -104,34 +129,14 @@ def test_history_is_private_to_the_authenticated_account(account_client: TestCli
         json={"email": "second@example.com", "password": "second-unique-password-123"},
     )
     assert second.status_code == 201
-    second_id = UUID(second.json()["id"])
-
-    async def save_runs() -> None:
-        await repository.save_optimization(
-            weights={"ASSET_A": 1.0},
-            user_id=first_id,
-            expected_annual_return=0.12,
-            annualized_volatility=0.08,
-            risk_level=0.1,
-            max_weight=1.0,
-            observations=252,
-        )
-        await repository.save_optimization(
-            weights={"ASSET_B": 1.0},
-            user_id=second_id,
-            expected_annual_return=0.20,
-            annualized_volatility=0.10,
-            risk_level=0.2,
-            max_weight=1.0,
-            observations=252,
-        )
-
-    asyncio.run(save_runs())
+    _optimize(account_client, "SECOND")
 
     history = account_client.get("/api/v1/auth/history")
     assert history.status_code == 200
     assert len(history.json()) == 1
-    assert history.json()[0]["allocations"][0]["ticker"] == "ASSET_B"
+    tickers = {item["ticker"] for item in history.json()[0]["allocations"]}
+    assert tickers
+    assert all(ticker.startswith("SECOND_") for ticker in tickers)
 
     account_client.post("/api/v1/auth/logout")
     assert account_client.get("/api/v1/auth/history").status_code == 401
