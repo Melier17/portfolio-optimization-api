@@ -1,16 +1,69 @@
 import { NextRequest, NextResponse } from "next/server";
-import pdfParse from "pdf-parse";
 import * as XLSX from "xlsx";
 import Papa from "papaparse";
 
 export const runtime = "nodejs";
 
 const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_PDF_PAGES = 50;
 const DATE_HEADER = /^(date|datetime|timestamp)$/i;
 
 function csvEscape(value: unknown): string {
   const text = value == null ? "" : String(value);
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
+async function extractPdfText(bytes: Buffer): Promise<string> {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const loadingTask = getDocument({
+    data: new Uint8Array(bytes),
+    useSystemFonts: true,
+    isEvalSupported: false,
+  });
+  const document = await loadingTask.promise;
+
+  if (document.numPages > MAX_PDF_PAGES) {
+    await document.destroy();
+    throw new Error("El PDF supera el límite de 50 páginas para la importación.");
+  }
+
+  const pages: string[] = [];
+  try {
+    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const lines: Array<{ y: number; parts: Array<{ x: number; text: string }> }> = [];
+
+      for (const item of content.items) {
+        if (!("str" in item) || !item.str.trim()) continue;
+        const x = item.transform[4];
+        const y = item.transform[5];
+        let line = lines.find((candidate) => Math.abs(candidate.y - y) <= 2.5);
+        if (!line) {
+          line = { y, parts: [] };
+          lines.push(line);
+        }
+        line.parts.push({ x, text: item.str.trim() });
+      }
+
+      lines.sort((a, b) => b.y - a.y);
+      pages.push(
+        lines
+          .map((line) =>
+            line.parts
+              .sort((a, b) => a.x - b.x)
+              .map((part) => part.text)
+              .join("  ")
+          )
+          .join("\n")
+      );
+      page.cleanup();
+    }
+  } finally {
+    await document.destroy();
+  }
+
+  return pages.join("\n");
 }
 
 function parsePdfTable(text: string): string {
@@ -29,7 +82,11 @@ function parsePdfTable(text: string): string {
       if (cells.length !== header.length) continue;
       if (!/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(cells[0])) continue;
       if (!cells.slice(1).every((cell) => Number.isFinite(Number(cell.replace(/%$/, ""))))) continue;
-      rows.push(cells.map((cell, index) => index > 0 && cell.endsWith("%") ? String(Number(cell.slice(0, -1)) / 100) : cell));
+      rows.push(
+        cells.map((cell, index) =>
+          index > 0 && cell.endsWith("%") ? String(Number(cell.slice(0, -1)) / 100) : cell
+        )
+      );
     }
     if (rows.length > 1) return rows.map((row) => row.map(csvEscape).join(",")).join("\n");
   }
@@ -65,8 +122,8 @@ export async function POST(request: NextRequest) {
       if (!firstSheet) throw new Error("El libro de Excel no contiene hojas.");
       csv = XLSX.utils.sheet_to_csv(firstSheet, { blankrows: false });
     } else if (name.endsWith(".pdf")) {
-      const parsed = await pdfParse(bytes);
-      csv = parsePdfTable(parsed.text);
+      const extractedText = await extractPdfText(bytes);
+      csv = parsePdfTable(extractedText);
     } else {
       return NextResponse.json({ detail: "Formato no admitido. Usa CSV, XLSX o PDF." }, { status: 415 });
     }
