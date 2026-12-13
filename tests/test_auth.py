@@ -161,3 +161,29 @@ def test_auth_mutations_reject_untrusted_origins(account_client: TestClient) -> 
     )
     assert response.status_code == 403
     assert response.json()["detail"] == "Cross-origin request rejected."
+
+
+def test_login_rate_limit_blocks_repeated_invalid_credentials(account_client: TestClient) -> None:
+    credentials = {"email": "limited@example.com", "password": "wrong-password-123"}
+    for _ in range(5):
+        response = account_client.post("/api/v1/auth/login", json=credentials)
+        assert response.status_code == 401
+
+    blocked = account_client.post("/api/v1/auth/login", json=credentials)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_login_rate_limit_is_scoped_to_email(account_client: TestClient) -> None:
+    for _ in range(5):
+        response = account_client.post(
+            "/api/v1/auth/login",
+            json={"email": "limited@example.com", "password": "wrong-password-123"},
+        )
+        assert response.status_code == 401
+
+    other_email = account_client.post(
+        "/api/v1/auth/login",
+        json={"email": "other@example.com", "password": "wrong-password-123"},
+    )
+    assert other_email.status_code == 401
