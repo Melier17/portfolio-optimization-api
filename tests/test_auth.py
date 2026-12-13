@@ -53,7 +53,11 @@ def account_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(optimization_router)
     monkeypatch.setenv("AUTH_SECRET_KEY", "test-secret-key-with-at-least-32-characters")
-    with TestClient(app, base_url="https://testserver") as client:
+    with TestClient(
+        app,
+        base_url="https://testserver",
+        headers={"Origin": "https://testserver"},
+    ) as client:
         yield client
 
 
@@ -146,3 +150,14 @@ def test_registration_rejects_short_password(account_client: TestClient) -> None
         json={"email": "short@example.com", "password": "too-short"},
     )
     assert response.status_code == 422
+
+
+def test_auth_mutations_reject_untrusted_origins(account_client: TestClient) -> None:
+    payload = {"email": "origin-check@example.com", "password": "unique-password-123"}
+    response = account_client.post(
+        "/api/v1/auth/register",
+        json=payload,
+        headers={"Origin": "https://attacker.example"},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Cross-origin request rejected."

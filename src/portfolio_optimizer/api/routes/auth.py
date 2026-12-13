@@ -38,6 +38,20 @@ class AccountResponse(BaseModel):
     email: EmailStr
 
 
+def _require_trusted_origin(request: Request) -> None:
+    """Reject cross-origin browser requests to cookie-authenticated mutations."""
+    origin = request.headers.get("origin")
+    allowed_origins = {str(request.base_url).rstrip("/")}
+    frontend_origin = os.getenv("FRONTEND_ORIGIN")
+    if frontend_origin:
+        allowed_origins.add(frontend_origin.rstrip("/"))
+    if origin not in allowed_origins:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-origin request rejected.",
+        )
+
+
 def _repository(request: Request):
     factory = getattr(request.app.state, "session_factory", None)
     if factory is None:
@@ -77,6 +91,7 @@ async def register(
     credentials: Credentials, request: Request, response: Response
 ) -> AccountResponse:
     """Create an account and establish a protected session."""
+    _require_trusted_origin(request)
     factory = _repository(request)
     secret = _secret()
     normalized_email = str(credentials.email).strip().lower()
@@ -113,6 +128,7 @@ async def register(
 @router.post("/login", response_model=AccountResponse)
 async def login(credentials: Credentials, request: Request, response: Response) -> AccountResponse:
     """Verify credentials and establish a protected session."""
+    _require_trusted_origin(request)
     factory = _repository(request)
     secret = _secret()
     normalized_email = str(credentials.email).strip().lower()
@@ -143,8 +159,9 @@ async def me(
 
 
 @router.post("/logout", status_code=204)
-async def logout(response: Response) -> Response:
+async def logout(request: Request, response: Response) -> Response:
     """Clear the browser session cookie."""
+    _require_trusted_origin(request)
     response.delete_cookie(COOKIE_NAME, path="/", httponly=True, secure=True, samesite="lax")
     response.status_code = 204
     return response
