@@ -1,5 +1,6 @@
 """Portfolio optimization HTTP endpoint."""
 
+import os
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
@@ -7,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
 from portfolio_optimizer.core.config import MAX_UPLOAD_BYTES
+from portfolio_optimizer.services.auth import read_session_token
 from portfolio_optimizer.services.csv_ingestion import DataValidationError, load_returns_csv
 from portfolio_optimizer.services.optimizer import OptimizationError, optimize_portfolio
 
@@ -64,8 +66,12 @@ async def optimize(
     repository = getattr(request.app.state, "optimization_repository", None)
     if repository is not None:
         try:
+            token = request.cookies.get("aureon_session")
+            secret = os.getenv("AUTH_SECRET_KEY", "")
+            user_id = read_session_token(token, secret) if token and len(secret) >= 32 else None
             await repository.save_optimization(
                 weights=result.weights,
+                user_id=user_id,
                 expected_annual_return=result.expected_annual_return,
                 annualized_volatility=result.annualized_volatility,
                 risk_level=risk_level,
