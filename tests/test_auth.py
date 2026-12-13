@@ -78,7 +78,7 @@ def test_registration_login_current_account_and_logout(account_client: TestClien
     registered = account_client.post("/api/v1/auth/register", json=credentials)
     assert registered.status_code == 201
     account = registered.json()
-    assert account["email"] == "Person@example.com"
+    assert account["email"] == "person@example.com"
     assert account["id"]
     assert "aureon_session" in account_client.cookies
 
