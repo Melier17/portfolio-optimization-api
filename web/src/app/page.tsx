@@ -148,6 +148,17 @@ export default function Dashboard() {
     setNotice("Datos sintéticos de demostración cargados. No representan precios ni rendimientos reales.");
   }
 
+  const analytics = useMemo(() => {
+    if (!result) return null;
+    const volatility = Math.max(result.annualized_volatility, 0);
+    const riskLimit = Math.max(result.risk_level, 0);
+    const concentration = allocations.reduce((sum, [, weight]) => sum + weight ** 2, 0);
+    const effectiveAssets = concentration > 0 ? 1 / concentration : 0;
+    const riskUsage = riskLimit > 0 ? (volatility / riskLimit) * 100 : 0;
+    const returnVolatilityRatio = volatility > 0 ? result.expected_annual_return / volatility : null;
+    return { concentration, effectiveAssets, riskUsage, returnVolatilityRatio };
+  }, [result, allocations]);
+
   const donut = allocations.length
     ? `conic-gradient(${allocations.map(([ticker, weight], index) => {
         const colors = ["#5ee0b5", "#72a7ff", "#b59cff", "#f2c879", "#f28ca8", "#6ed4df"];
@@ -231,6 +242,35 @@ export default function Dashboard() {
               {result ? <><div className="allocation-chart-wrap"><div className="donut" style={{ background: donut }}><div className="donut-center"><span>ACTIVOS</span><strong>{allocations.length}</strong><small>asignados</small></div></div><div className="legend">{allocations.slice(0, 5).map(([ticker, weight], index) => <div className="legend-item" key={ticker}><i className={`legend-dot color-${index % 6}`} /><span>{ticker}</span><b>{pct(weight)}</b></div>)}</div></div><div className="allocation-list">{allocations.map(([ticker, weight], index) => <div className="allocation-row" key={ticker}><span>{ticker}</span><div className="allocation-track"><i className={`bar-color-${index % 6}`} style={{ width: `${weight * 100}%` }} /></div><b>{pct(weight)}</b></div>)}</div><div className="bar-chart-section"><div className="bar-chart-heading"><strong>Peso por activo</strong><span>Distribución de la cartera · %</span></div><div className="allocation-bar-chart" role="img" aria-label="Gráfica de barras con el peso porcentual de cada activo"><ResponsiveContainer width="100%" height={230}><BarChart data={allocations.map(([ticker, weight]) => ({ ticker, weight: weight * 100 }))} margin={{ top: 10, right: 8, left: -18, bottom: 4 }}><CartesianGrid stroke="#26394b" strokeDasharray="3 3" vertical={false} /><XAxis dataKey="ticker" tick={{ fill: "#9aafc2", fontSize: 10 }} axisLine={{ stroke: "#34485b" }} tickLine={false} /><YAxis domain={[0, 100]} tickFormatter={(value: number) => `${value}%`} tick={{ fill: "#8196aa", fontSize: 9 }} axisLine={false} tickLine={false} /><Tooltip cursor={{ fill: "rgba(94,224,181,0.08)" }} contentStyle={{ backgroundColor: "#132235", border: "1px solid #30465b", borderRadius: 8, color: "#edf4fb", fontSize: 11 }} formatter={(value) => [`${Number(value).toFixed(2)}%`, "Peso"]} /><Bar dataKey="weight" name="Peso" fill="#5ee0b5" radius={[6, 6, 0, 0]} maxBarSize={48} /></BarChart></ResponsiveContainer></div></div></> : <div className="empty-result"><div className="empty-chart"><PieChart size={30} /></div><strong>Tu distribución aparecerá aquí</strong><p>Carga un CSV y ejecuta el optimizador para visualizar la asignación calculada por el modelo.</p><span><LockKeyhole size={13} /> RESULTADOS GENERADOS POR LA API</span></div>}
             </section>
           </div>
+
+          <section className="risk-analytics" aria-labelledby="risk-analytics-title">
+            <div className="risk-analytics-heading">
+              <div><span className="eyebrow">LECTURA CUANTITATIVA</span><h2 id="risk-analytics-title">Riesgo y rendimiento</h2></div>
+              <span className="risk-note">{result ? "Calculado con la cartera actual" : "Disponible después de optimizar"}</span>
+            </div>
+            {result && analytics ? <div className="risk-metric-grid">
+              <article className="risk-metric-card">
+                <div className="risk-metric-top"><span>Ratio rendimiento / volatilidad</span><span className="risk-symbol green">R/V</span></div>
+                <strong>{analytics.returnVolatilityRatio === null ? "N/D" : analytics.returnVolatilityRatio.toFixed(2)}</strong>
+                <p>Rendimiento esperado dividido por volatilidad anual. Supone tasa libre de riesgo del 0%.</p>
+                <small>Indicador orientativo, no es un Sharpe oficial.</small>
+              </article>
+              <article className="risk-metric-card">
+                <div className="risk-metric-top"><span>Activos efectivos</span><span className="risk-symbol blue">HHI</span></div>
+                <strong>{analytics.effectiveAssets.toFixed(2)} <small>/ {allocations.length}</small></strong>
+                <p>Equivalente de activos con pesos iguales según el índice de concentración.</p>
+                <small>Índice HHI: {(analytics.concentration * 10000).toFixed(0)} puntos.</small>
+              </article>
+              <article className="risk-metric-card">
+                <div className="risk-metric-top"><span>Uso del presupuesto de riesgo</span><span className="risk-symbol amber"><Activity size={15} /></span></div>
+                <strong>{analytics.riskUsage.toFixed(1)}%</strong>
+                <div className="risk-usage-track"><i style={{ width: `${Math.min(analytics.riskUsage, 100)}%` }} /></div>
+                <p>{analytics.riskUsage <= 100 ? "La volatilidad estimada está dentro del límite configurado." : "La volatilidad estimada supera el límite configurado."}</p>
+                <small>Límite: {pct(result.risk_level)} · Volatilidad: {pct(result.annualized_volatility)}</small>
+              </article>
+            </div> : <div className="risk-empty"><Activity size={18} /><span>Ejecuta una optimización para calcular estos indicadores.</span></div>}
+            <p className="risk-disclaimer">Los indicadores se derivan de las estimaciones históricas y de los pesos calculados. No predicen resultados futuros.</p>
+          </section>
 
           <div className="bottom-grid">
             <section className="panel methodology" id="methodology"><div className="method-icon"><BarChart3 size={19} /></div><div><span className="eyebrow">BAJO EL CAPÓ</span><h3>Optimización Markowitz</h3><p>Maximización del rendimiento esperado sujeta a un límite de volatilidad, inversión total, posiciones long-only y tope por activo. Anualización basada en 252 días bursátiles.</p></div><a href={`${API_URL}/docs`} target="_blank" rel="noreferrer">Ver API <ArrowUpRight size={14} /></a></section>
