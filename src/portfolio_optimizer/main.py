@@ -47,9 +47,9 @@ app = FastAPI(
     description=(
         "Constrained portfolio optimization from historical daily asset returns.\n\n"
         "## AUREON Dashboard\n\n"
-        "[Open the interactive financial dashboard](\n"
-        "https://portfolio-optimizer-dashboard-v2.onrender.com) "
+        "[Open the interactive financial dashboard][aureon-dashboard] "
         "to explore portfolio allocations, risk indicators, and performance analytics.\n\n"
+        "[aureon-dashboard]: https://portfolio-optimizer-dashboard-v2.onrender.com\n\n"
         "This project is an engineering demonstration. Estimates rely on historical data "
         "and are not investment advice or guarantees of future performance."
     ),
