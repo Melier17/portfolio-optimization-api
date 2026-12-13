@@ -6,7 +6,7 @@ import {
   Activity, ArrowUpRight, BarChart3, Bell, CheckCircle2,
   CircleHelp, CloudUpload, FileSpreadsheet, LayoutDashboard,
   LoaderCircle, LockKeyhole, Menu, PieChart, RefreshCw, ShieldCheck,
-  SlidersHorizontal, Sparkles, Wallet, X,
+  SlidersHorizontal, Sparkles, UserRound, Wallet, X,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
