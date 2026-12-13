@@ -40,3 +40,8 @@
 .preview-table td { color: #c3d0dc; }
 .file-preview small { display: block; margin-top: 10px; line-height: 1.5; }
 @media (max-width: 640px) { .preview-heading { align-items: flex-start; flex-direction: column; gap: 4px; } .file-preview { padding: 12px; } }
+
+
+/* Responsive asset allocation bar chart */
+.bar-chart-section{border-top:1px solid #1d2d40;margin-top:19px;padding-top:16px}.bar-chart-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}.bar-chart-heading strong{font:700 11px Manrope;color:#e8f1f8}.bar-chart-heading span{font-size:9px;color:#8296a9}.allocation-bar-chart{width:100%;height:230px;min-width:0}
+@media(max-width:380px){.bar-chart-heading{align-items:flex-start;flex-direction:column;gap:4px}.allocation-bar-chart{height:210px}}
