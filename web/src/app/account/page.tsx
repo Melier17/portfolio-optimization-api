@@ -27,6 +27,7 @@ export default function AccountPage() {
   }, []);
 
   useEffect(() => {
+    setHistoryError("");
     if (!account) { setHistory([]); return; }
     fetch("/api/auth/history", { cache: "no-store" })
       .then(async (response) => {
