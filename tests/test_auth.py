@@ -165,7 +165,7 @@ def test_auth_mutations_reject_untrusted_origins(account_client: TestClient) -> 
 
 def test_login_rate_limit_blocks_repeated_invalid_credentials(account_client: TestClient) -> None:
     credentials = {"email": "limited@example.com", "password": "wrong-password-123"}
-    for _ in range(5):
+    for _ in range(10):
         response = account_client.post("/api/v1/auth/login", json=credentials)
         assert response.status_code == 401
 
@@ -175,7 +175,7 @@ def test_login_rate_limit_blocks_repeated_invalid_credentials(account_client: Te
 
 
 def test_login_rate_limit_is_scoped_to_email(account_client: TestClient) -> None:
-    for _ in range(5):
+    for _ in range(10):
         response = account_client.post(
             "/api/v1/auth/login",
             json={"email": "limited@example.com", "password": "wrong-password-123"},
