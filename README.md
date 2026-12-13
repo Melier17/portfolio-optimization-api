@@ -78,6 +78,10 @@ uvicorn portfolio_optimizer.main:app --reload
 
 Do not commit real credentials. Without `DATABASE_URL`, the API runs in stateless mode and does not attempt to write history. When persistence is enabled, a successful optimization and all its asset allocations are committed in one transaction. The uploaded CSV and raw return history are not stored. Database migrations are a deliberate release step and are never run automatically at application startup.
 
+### Account authentication configuration
+
+The optional AUREON account endpoints also require `AUTH_SECRET_KEY` (at least 32 characters) and `FRONTEND_ORIGIN` (the exact HTTPS origin of the deployed dashboard, with no path). The API accepts browser mutations only from its own origin or the configured frontend origin; the dashboard proxy forwards the browser's `Origin` header for this validation. Keep both values in the hosting provider's secret/environment settings, never in Git. Account registration must remain disabled in production until database provisioning, migration execution, and additional operational safeguards such as shared rate limiting and account-recovery controls have been reviewed.
+
 Run quality checks:
 
 ```bash
