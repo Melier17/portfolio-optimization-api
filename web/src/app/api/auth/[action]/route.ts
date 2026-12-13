@@ -6,7 +6,7 @@ type Context = { params: Promise<{ action: string }> };
 
 async function forward(request: NextRequest, context: Context) {
   const { action } = await context.params;
-  if (!["register", "login", "me", "logout"].includes(action)) {
+  if (!["register", "login", "me", "logout", "history"].includes(action)) {
     return NextResponse.json({ detail: "Not found." }, { status: 404 });
   }
   const headers = new Headers();
