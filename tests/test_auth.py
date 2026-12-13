@@ -1,4 +1,4 @@
-"""Integration tests for account registration, sessions, and private history."""
+""""Integration tests for account registration, sessions, and private history."""
 
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
@@ -22,15 +22,15 @@ from portfolio_optimizer.services.auth import (
 from portfolio_optimizer.services.persistence import OptimizationRepository
 
 CSV_ROWS = (
-    "date,{a},{b},{c}\n"
-    "2025-01-01,0.010,0.004,0.006\n"
-    "2025-01-02,-0.004,0.003,0.002\n"
-    "2025-01-03,0.006,-0.002,0.004\n"
-    "2025-01-04,0.002,0.005,-0.001\n"
-    "2025-01-05,-0.003,0.002,0.003\n"
-    "2025-01-06,0.008,0.001,0.005\n"
-    "2025-01-07,0.001,-0.003,0.002\n"
-    "2025-01-08,0.004,0.006,0.001\n"
+    "date,{a},{b},{c}\\n"
+    "2025-01-01,0.010,0.004,0.006\\n"
+    "2025-01-02,-0.004,0.003,0.002\\n"
+    "2025-01-03,0.006,-0.002,0.004\\n"
+    "2025-01-04,0.002,0.005,-0.001\\n"
+    "2025-01-05,-0.003,0.002,0.003\\n"
+    "2025-01-06,0.008,0.001,0.005\\n"
+    "2025-01-07,0.001,-0.003,0.002\\n"
+    "2025-01-08,0.004,0.006,0.001\\n"
 )
 
 
@@ -67,9 +67,7 @@ def test_password_hashing_and_session_token_validation() -> None:
 
     user_id = UUID("7a2f0a3c-1e3a-4e6a-8a2c-2b1f8d5e9c10")
     token = create_session_token(user_id, "test-secret-key-with-at-least-32-characters")
-    assert read_session_token(
-        token, "test-secret-key-with-at-least-32-characters"
-    ) == user_id
+    assert read_session_token(token, "test-secret-key-with-at-least-32-characters") == user_id
     assert read_session_token(token, "a-different-secret-key-with-at-least-32-characters") is None
     assert read_session_token("not-a-jwt", "test-secret-key-with-at-least-32-characters") is None
 
