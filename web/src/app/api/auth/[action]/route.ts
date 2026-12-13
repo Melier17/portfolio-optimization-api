@@ -6,6 +6,12 @@ type Context = { params: Promise<{ action: string }> };
 
 async function forward(request: NextRequest, context: Context) {
   const { action } = await context.params;
+  if (request.method === "POST") {
+    const origin = request.headers.get("origin");
+    if (!origin || origin !== request.nextUrl.origin) {
+      return NextResponse.json({ detail: "Cross-origin request rejected." }, { status: 403 });
+    }
+  }
   if (!["register", "login", "me", "logout", "history"].includes(action)) {
     return NextResponse.json({ detail: "Not found." }, { status: 404 });
   }
