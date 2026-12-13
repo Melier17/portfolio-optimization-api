@@ -18,6 +18,7 @@ from portfolio_optimizer.services.auth import (
     read_session_token,
     verify_password,
 )
+from portfolio_optimizer.services.rate_limit import enforce_auth_rate_limit
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 COOKIE_NAME = "aureon_session"
@@ -96,6 +97,12 @@ async def register(
     secret = _secret()
     normalized_email = str(credentials.email).strip().lower()
     async with factory() as session:
+        await enforce_auth_rate_limit(
+            session,
+            action="register",
+            identifier=normalized_email,
+            secret=secret,
+        )
         user = User(email=normalized_email, password_hash=hash_password(credentials.password))
         session.add(user)
         try:
@@ -133,6 +140,12 @@ async def login(credentials: Credentials, request: Request, response: Response) 
     secret = _secret()
     normalized_email = str(credentials.email).strip().lower()
     async with factory() as session:
+        await enforce_auth_rate_limit(
+            session,
+            action="login",
+            identifier=normalized_email,
+            secret=secret,
+        )
         user = await session.scalar(select(User).where(User.email == normalized_email))
         if user is None or not verify_password(credentials.password, user.password_hash):
             raise HTTPException(status_code=401, detail="Email or password is incorrect.")
