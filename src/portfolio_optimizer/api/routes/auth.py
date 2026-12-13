@@ -1,15 +1,15 @@
-"""Registration and cookie-based session endpoints."""
+"Registration and cookie-based session endpoints."""
 
 import os
-from typing import Annotated
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Cookie, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import desc, select
-from sqlalchemy.orm import selectinload
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import selectinload
 
 from portfolio_optimizer.db.models import OptimizationRun, User
 from portfolio_optimizer.services.auth import (
@@ -73,7 +73,9 @@ async def _current_user(request: Request, token: str | None) -> User:
 
 
 @router.post("/register", response_model=AccountResponse, status_code=201)
-async def register(credentials: Credentials, request: Request, response: Response) -> AccountResponse:
+async def register(
+    credentials: Credentials, request: Request, response: Response
+) -> AccountResponse:
     """Create an account and establish a protected session."""
     factory = _repository(request)
     secret = _secret()
@@ -86,10 +88,16 @@ async def register(credentials: Credentials, request: Request, response: Respons
             await session.refresh(user)
         except IntegrityError as exc:
             await session.rollback()
-            raise HTTPException(status_code=409, detail="An account with this email already exists.") from exc
+            raise HTTPException(
+                status_code=409,
+                detail="An account with this email already exists.",
+            ) from exc
         except SQLAlchemyError as exc:
             await session.rollback()
-            raise HTTPException(status_code=503, detail="Account registration is temporarily unavailable.") from exc
+            raise HTTPException(
+                status_code=503,
+                detail="Account registration is temporarily unavailable.",
+            ) from exc
     response.set_cookie(
         COOKIE_NAME,
         create_session_token(user.id, secret),
@@ -103,7 +111,9 @@ async def register(credentials: Credentials, request: Request, response: Respons
 
 
 @router.post("/login", response_model=AccountResponse)
-async def login(credentials: Credentials, request: Request, response: Response) -> AccountResponse:
+async def login(
+    credentials: Credentials, request: Request, response: Response
+) -> AccountResponse:
     """Verify credentials and establish a protected session."""
     factory = _repository(request)
     secret = _secret()
