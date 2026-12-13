@@ -44,7 +44,14 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Portfolio Optimization API",
-    description="Constrained portfolio optimization from historical daily asset returns.",
+    description=(
+        "Constrained portfolio optimization from historical daily asset returns.\n\n"
+        "## AUREON Dashboard\n\n"
+        "[Open the interactive financial dashboard](https://portfolio-optimizer-dashboard-v2.onrender.com) "
+        "to explore portfolio allocations, risk indicators, and performance analytics.\n\n"
+        "This project is an engineering demonstration. Estimates rely on historical data and are not "
+        "investment advice or guarantees of future performance."
+    ),
     version=__version__,
     docs_url="/docs",
     redoc_url="/redoc",
