@@ -20,7 +20,7 @@ REGISTER_WINDOW = timedelta(hours=1)
 
 def _key_hash(action: str, identifier: str, secret: str) -> str:
     """Avoid storing raw email addresses in rate-limit records."""
-    message = f"{action}:{identifier.strip().lower()}".encode("utf-8")
+    message = f"{action}:{identifier.strip().lower()}".encode()
     return hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
 
 
