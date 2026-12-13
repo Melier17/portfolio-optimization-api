@@ -105,3 +105,11 @@
 .account-security svg{flex:none;color:#68d6b7}
 .account-footer{text-align:center;margin:35px auto 0;color:#64798d;font-size:8px;letter-spacing:1.3px}
 @media(max-width:520px){.account-shell{padding:0 14px 25px}.account-topbar{height:64px}.account-card{margin-top:35px;padding:24px 20px}.account-card h1{font-size:22px}}
+
+
+.account-history{margin:18px 0;border:1px solid #2b4253;border-radius:9px;background:#0d1b29;padding:13px}
+.account-history-head{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:#d8e4ed}
+.account-history-head span{font-size:9px;color:#83a094}
+.account-history article{display:grid;gap:4px;padding:11px 0;border-bottom:1px solid #26394b;font-size:10px}
+.account-history article:last-child{border-bottom:0;padding-bottom:0}
+.account-history article span,.account-history>p{color:#8fa3b7;font-size:9px;line-height:1.5}
