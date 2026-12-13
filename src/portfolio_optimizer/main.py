@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from portfolio_optimizer import __version__
 from portfolio_optimizer.api.middleware import RequestBodyLimitMiddleware
+from portfolio_optimizer.api.routes.auth import router as auth_router
 from portfolio_optimizer.api.routes.health import router as health_router
 from portfolio_optimizer.api.routes.optimization import router as optimization_router
 from portfolio_optimizer.core.config import MAX_REQUEST_BODY_BYTES
@@ -22,6 +23,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     database_url = os.getenv("DATABASE_URL")
     engine = None
     application.state.optimization_repository = None
+    application.state.session_factory = None
 
     if database_url:
         engine = create_database_engine(database_url)
@@ -31,9 +33,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         except Exception:
             await engine.dispose()
             raise
-        application.state.optimization_repository = OptimizationRepository(
-            create_session_factory(engine)
-        )
+        session_factory = create_session_factory(engine)
+        application.state.session_factory = session_factory
+        application.state.optimization_repository = OptimizationRepository(session_factory)
 
     try:
         yield
@@ -63,6 +65,7 @@ app = FastAPI(
 app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=MAX_REQUEST_BODY_BYTES)
 
 app.include_router(health_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1")
 
 # The Fintual evaluation contract requires this exact unversioned path.
 app.include_router(optimization_router)
