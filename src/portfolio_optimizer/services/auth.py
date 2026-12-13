@@ -1,6 +1,6 @@
 """Password hashing and signed session token helpers."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import jwt
@@ -23,7 +23,7 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 def create_session_token(user_id: UUID, secret: str) -> str:
     """Create a short-lived signed session token."""
-    expires = datetime.now(timezone.utc) + timedelta(minutes=SESSION_MINUTES)
+    expires = datetime.now(UTC) + timedelta(minutes=SESSION_MINUTES)
     return jwt.encode({"sub": str(user_id), "exp": expires}, secret, algorithm=ALGORITHM)
 
 
