@@ -1,7 +1,6 @@
 """Integration tests for account registration, sessions, and private history."""
 
 import asyncio
-import os
 from collections.abc import Iterator
 from uuid import UUID
 
