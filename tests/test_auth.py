@@ -1,4 +1,4 @@
-""""Integration tests for account registration, sessions, and private history."""
+"""Integration tests for account registration, sessions, and private history."""
 
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
