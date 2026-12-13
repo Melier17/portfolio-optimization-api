@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Activity, ArrowLeft, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
 
 type Account = { id: string; email: string };
+type HistoryItem = { id: string; created_at: string; expected_annual_return: number; annualized_volatility: number; asset_count?: number; observations: number };
 
 export default function AccountPage() {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -14,6 +15,8 @@ export default function AccountPage() {
   const [busy, setBusy] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [historyError, setHistoryError] = useState("");
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
@@ -22,6 +25,17 @@ export default function AccountPage() {
       .catch(() => setAccount(null))
       .finally(() => setBusy(false));
   }, []);
+
+  useEffect(() => {
+    if (!account) { setHistory([]); return; }
+    fetch("/api/auth/history", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("El historial estará disponible cuando se active la base de datos.");
+        return response.json() as Promise<HistoryItem[]>;
+      })
+      .then(setHistory)
+      .catch((error) => setHistoryError(error instanceof Error ? error.message : "No se pudo cargar el historial."));
+  }, [account]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,6 +80,7 @@ export default function AccountPage() {
             <p className="account-intro">Has iniciado sesión con esta cuenta.</p>
             <div className="account-identity"><ShieldCheck size={18} /><span>{account.email}</span></div>
             <div className="account-feature"><LockKeyhole size={17} /><div><b>Cuenta protegida</b><small>Sesión privada mediante cookie segura.</small></div></div>
+            <div className="account-history"><div className="account-history-head"><b>Mis optimizaciones</b><span>{history.length} guardadas</span></div>{historyError ? <p>{historyError}</p> : history.length ? history.map((item) => <article key={item.id}><b>{new Date(item.created_at).toLocaleDateString()}</b><span>Rendimiento { (item.expected_annual_return * 100).toFixed(2) }% · Volatilidad { (item.annualized_volatility * 100).toFixed(2) }%</span></article>) : <p>Aún no tienes optimizaciones guardadas.</p>}</div>
             <button className="account-submit" onClick={() => void signOut()}>Cerrar sesión</button>
           </>
         ) : (
