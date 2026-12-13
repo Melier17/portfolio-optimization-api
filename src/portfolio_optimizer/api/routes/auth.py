@@ -2,14 +2,16 @@
 
 import os
 from typing import Annotated
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Cookie, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import desc, select
+from sqlalchemy.orm import selectinload
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from portfolio_optimizer.db.models import User
+from portfolio_optimizer.db.models import OptimizationRun, User
 from portfolio_optimizer.services.auth import (
     create_session_token,
     hash_password,
@@ -138,3 +140,58 @@ async def logout(response: Response) -> Response:
     response.delete_cookie(COOKIE_NAME, path="/", httponly=True, secure=True, samesite="lax")
     response.status_code = 204
     return response
+
+
+class AllocationResponse(BaseModel):
+    """One asset allocation in a saved optimization."""
+
+    ticker: str
+    weight: float
+
+
+class HistoryItemResponse(BaseModel):
+    """A saved optimization belonging to the authenticated account."""
+
+    id: UUID
+    created_at: datetime
+    risk_level: float
+    max_weight: float
+    expected_annual_return: float
+    annualized_volatility: float
+    observations: int
+    allocations: list[AllocationResponse]
+
+
+@router.get("/history", response_model=list[HistoryItemResponse])
+async def history(
+    request: Request,
+    token: Annotated[str | None, Cookie(alias=COOKIE_NAME)] = None,
+) -> list[HistoryItemResponse]:
+    """Return only the current account's most recent saved optimizations."""
+    user = await _current_user(request, token)
+    factory = _repository(request)
+    async with factory() as session:
+        statement = (
+            select(OptimizationRun)
+            .options(selectinload(OptimizationRun.allocations))
+            .where(OptimizationRun.user_id == user.id)
+            .order_by(desc(OptimizationRun.created_at))
+            .limit(50)
+        )
+        runs = (await session.scalars(statement)).all()
+        return [
+            HistoryItemResponse(
+                id=run.id,
+                created_at=run.created_at,
+                risk_level=run.risk_level,
+                max_weight=run.max_weight,
+                expected_annual_return=run.expected_annual_return,
+                annualized_volatility=run.annualized_volatility,
+                observations=run.observations,
+                allocations=[
+                    AllocationResponse(ticker=item.ticker, weight=item.weight)
+                    for item in run.allocations
+                ],
+            )
+            for run in runs
+        ]
