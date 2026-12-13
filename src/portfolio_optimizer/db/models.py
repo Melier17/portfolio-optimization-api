@@ -69,3 +69,13 @@ class OptimizationAllocation(Base):
     weight: Mapped[float] = mapped_column(Float, nullable=False)
 
     run: Mapped[OptimizationRun] = relationship(back_populates="allocations")
+
+
+class RateLimitBucket(Base):
+    """Hashed, database-backed fixed-window counter for authentication attempts."""
+
+    __tablename__ = "auth_rate_limit_buckets"
+
+    key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False)
