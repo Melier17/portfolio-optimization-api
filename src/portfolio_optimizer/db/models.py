@@ -1,4 +1,4 @@
-"""SQLAlchemy models for persisted optimization runs."""
+"""SQLAlchemy models for users and persisted optimization runs."""
 
 from datetime import datetime
 from uuid import UUID, uuid4
@@ -12,6 +12,20 @@ class Base(DeclarativeBase):
     """Base class for application database models."""
 
 
+class User(Base):
+    """Registered AUREON account."""
+
+    __tablename__ = "users"
+    __table_args__ = (Index("ix_users_email", "email", unique=True),)
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class OptimizationRun(Base):
     """Metadata and quantitative results for one optimization execution."""
 
@@ -19,6 +33,9 @@ class OptimizationRun(Base):
     __table_args__ = (Index("ix_optimization_runs_created_at", "created_at"),)
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

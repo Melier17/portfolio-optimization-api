@@ -19,6 +19,7 @@ class OptimizationRepository:
         self,
         *,
         weights: dict[str, float],
+        user_id: UUID | None = None,
         expected_annual_return: float,
         annualized_volatility: float,
         risk_level: float,
@@ -27,6 +28,7 @@ class OptimizationRepository:
     ) -> UUID:
         """Insert one run and all its allocations in a single transaction."""
         run = OptimizationRun(
+            user_id=user_id,
             risk_level=risk_level,
             max_weight=max_weight,
             expected_annual_return=expected_annual_return,

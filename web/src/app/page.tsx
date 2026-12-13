@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Activity, ArrowUpRight, BarChart3, Bell, CheckCircle2,
   CircleHelp, CloudUpload, FileSpreadsheet, LayoutDashboard,
   LoaderCircle, LockKeyhole, Menu, PieChart, RefreshCw, ShieldCheck,
-  SlidersHorizontal, Sparkles, Wallet, X,
+  SlidersHorizontal, Sparkles, UserRound, Wallet, X,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -189,9 +190,9 @@ export default function Dashboard() {
           <p>Los archivos se procesan para calcular la optimización y no se guardan como datos históricos.</p>
           <span><LockKeyhole size={12} /> CONEXIÓN HTTPS</span>
         </div>
-        <div className="profile">
-          <div className="avatar">M</div><div><strong>Mi espacio</strong><span>Sesión local de demostración</span></div>
-        </div>
+        <Link href="/account" className="profile account-profile-link">
+          <div className="avatar"><UserRound size={17} /></div><div><strong>Mi espacio</strong><span>Iniciar sesión o registrarse</span></div><ArrowUpRight size={15} />
+        </Link>
       </aside>
 
       {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Cerrar menú" />}
