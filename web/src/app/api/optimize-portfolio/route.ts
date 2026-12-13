@@ -11,8 +11,12 @@ const API_URL = (
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
+    const headers = new Headers();
+    const cookie = request.headers.get("cookie");
+    if (cookie) headers.set("cookie", cookie);
     const upstream = await fetch(`${API_URL}/optimize-portfolio`, {
       method: "POST",
+      headers,
       body: formData,
       cache: "no-store",
     });
