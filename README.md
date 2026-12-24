@@ -8,6 +8,8 @@ A Python REST API that builds constrained portfolios from historical daily asset
 
 **Interactive application:** [Open the AUREON dashboard](https://portfolio-optimizer-dashboard-v2.onrender.com)
 
+**Link to the site** [https://portfolio-optimizer-dashboard-v2.onrender.com/]
+
 The API documentation and the dashboard are two parts of the same project, published at separate URLs. The API documentation is the primary entry point for this project submission; use the dashboard link to explore the visual portfolio analysis experience. Both links are listed here so reviewers can reach the API contract and the application directly.
 
 **Project status:** The API, automated test suite, CI pipeline, Docker image definition, and public Render deployment are implemented. PostgreSQL persistence is being introduced behind an optional `DATABASE_URL`; production database provisioning remains a separate reviewed step.
